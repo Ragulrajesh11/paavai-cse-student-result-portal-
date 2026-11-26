@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Result | MC23303 HVGE</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .star-banner {
+      display: none;
+      margin-top: 1rem;
+      padding: 0.9rem 1rem;
+      border-radius: 14px;
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.24), rgba(236, 72, 153, 0.2));
+      border: 1px solid rgba(251, 191, 36, 0.65);
+      color: #fde68a;
+      font-weight: 700;
+      text-align: center;
+      font-size: 0.92rem;
+    }
+
+    /* Digital Appreciation Certificate Card */
+    .cert-box {
+      display: none;
+      max-width: 700px;
+      margin: 1.5rem auto;
+      padding: 2.2rem;
+      border-radius: 22px;
+      background: linear-gradient(145deg, #111827, #1e1b4b);
+      border: 3px double #fbbf24;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(245, 158, 11, 0.2);
+    }
+    .cert-box h3 {
+      font-size: 1.45rem;
+      color: #fbbf24;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin-bottom: 0.3rem;
+    }
+    .cert-name {
+      font-size: 1.65rem;
+      font-weight: 800;
+      color: #fff;
+      margin: 0.9rem 0 0.2rem;
+      border-bottom: 1px dashed rgba(251, 191, 36, 0.5);
+      display: inline-block;
+      padding: 0 1.5rem 0.25rem;
+    }
+
+    /* Clean Print Rules: Prints either Marksheet OR Certificate cleanly */
+    @media print {
+      body.print-cert-only #result-wrapper {
+        display: none !important;
+      }
+      body.print-cert-only #certificate-card {
+        display: block !important;
+        background: #fff !important;
+        color: #000 !important;
+        border: 4px double #b45309 !important;
+        box-shadow: none !important;
+      }
+      body.print-cert-only #certificate-card * {
+        color: #000 !important;
+      }
+      body:not(.print-cert-only) #certificate-card {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <a href="index.html" class="brand">
+      <div class="brand-logo">HV</div>
+      <div>
+        <h1>MC23303 • Human Values & Gender Equality</h1>
+        <span>CSE - A Section • Paavai Engineering College</span>
+      </div>
+    </a>
+    <div class="nav-links">
+      <a href="index.html" class="btn btn-outline">Home</a>
+      <button class="btn btn-danger" onclick="logout()">Logout</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Standard Isolated Marksheet -->
+    <div class="result-card glass-card" id="result-wrapper">
+      <div style="text-align:center; border-bottom:1px solid var(--border); padding-bottom:1rem;">
+        <h2 style="font-size:1.25rem; font-weight:800;">PAAVAI ENGINEERING COLLEGE (AUTONOMOUS)</h2>
+        <p style="font-size:0.84rem; color:#a5b4fc;">Department of Computer Science and Engineering • Section: CSE - A</p>
+        <p style="font-size:0.78rem; color:var(--muted); margin-top:4px;">Consolidated Internal Assessment Result Statement</p>
+      </div>
+
+      <!-- Gold Star Achievement Banner for 35+ Scorers -->
+      <div id="topper-banner" class="star-banner">
+        🏆 HONORS BADGE: <span id="badge-label">Ethics Star</span> in MC23303 – Human Values & Gender Equality!
+      </div>
+
+      <div class="meta-grid">
+        <div>
+          <span>Student Name</span>
+          <strong id="r-name">Loading...</strong>
+        </div>
+        <div>
+          <span>Register Number</span>
+          <strong id="r-reg">Loading...</strong>
+        </div>
+        <div>
+          <span>Class & Section</span>
+          <strong>II Year CSE - A</strong>
+        </div>
+        <div>
+          <span>Career Aim / Goal</span>
+          <strong id="r-aim">Loading...</strong>
+        </div>
+      </div>
+
+      <table class="marks-table">
+        <thead>
+          <tr>
+            <th>Subject Code</th>
+            <th>Subject Name</th>
+            <th>Max Marks</th>
+            <th>Marks Scored</th>
+            <th>Result</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>MC23303</strong></td>
+            <td>Human Values and Gender Equality (HVGE)</td>
+            <td>50</td>
+            <td style="font-size:1.1rem; font-weight:800; color:#38bdf8;" id="r-mark">-</td>
+            <td id="r-status">-</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="evaluator-sign">
+        <div>
+          <strong>Paper Correction & Evaluation By:</strong><br />
+          <span style="color:#fff; font-weight:600;">Mr. M. Ragul, TRA in CSE Department</span>
+        </div>
+        <div class="no-print" style="display:flex; gap:0.6rem; flex-wrap:wrap;">
+          <button id="cert-toggle-btn" class="btn btn-emerald" style="display:none;" onclick="toggleCertificate()">🎖️ View Honors Certificate</button>
+          <button class="btn btn-outline" onclick="printMarksheet()">🖨️ Print Result</button>
+          <button class="btn btn-danger" onclick="logout()">Logout</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Digital Appreciation Certificate (Shown only for 35+ Toppers) -->
+    <div class="cert-box" id="certificate-card">
+      <div style="font-size:0.8rem; color:#a5b4fc; font-weight:600;">PAAVAI ENGINEERING COLLEGE (AUTONOMOUS), NAMAKKAL</div>
+      <div style="font-size:0.75rem; color:var(--muted); margin-bottom:0.8rem;">DEPARTMENT OF COMPUTER SCIENCE AND ENGINEERING</div>
+      <h3>Certificate of Excellence</h3>
+      <p style="font-size:0.85rem; color:#cbd5e1;">This honors badge is proudly awarded to</p>
+      <div class="cert-name" id="c-name">STUDENT NAME</div>
+      <div style="font-size:0.8rem; color:#94a3b8; font-family:monospace; margin-bottom:0.9rem;" id="c-reg">622125104XXX</div>
+      <p style="font-size:0.88rem; color:#e2e8f0; max-width:520px; margin:0 auto 1.4rem; line-height:1.6;">
+        of <strong>CSE - A</strong> for outstanding academic performance and exemplary understanding in
+        <strong>MC23303 – Human Values and Gender Equality</strong> with a score of <strong style="color:#fbbf24;" id="c-score">38 / 50</strong>.
+      </p>
+      <div style="display:flex; justify-content:space-between; align-items:flex-end; border-top:1px solid rgba(255,255,255,0.12); padding-top:1rem; font-size:0.8rem;">
+        <div style="text-align:left; color:var(--muted);">
+          Badge Earned:<br />
+          <strong style="color:#fbbf24;" id="c-badge">👑 Ethics Champion</strong>
+        </div>
+        <div style="text-align:right;">
+          <strong style="color:#fff;">Mr. M. Ragul</strong><br />
+          <span style="color:#a5b4fc;">TRA in CSE Department</span>
+        </div>
+      </div>
+      <div class="no-print" style="margin-top:1.4rem;">
+        <button class="btn btn-primary" onclick="printCertificate()">🖨️ Print / Save Certificate PDF</button>
+      </div>
+    </div>
+  </main>
+
+  <script src="data.js"></script>
+  <script>
+    function logout() {
+      sessionStorage.removeItem("logged_in_csea_reg");
+      window.location.href = "login.html";
+    }
+
+    function toggleCertificate() {
+      const cert = document.getElementById("certificate-card");
+      const btn = document.getElementById("cert-toggle-btn");
+      const isHidden = cert.style.display === "none" || cert.style.display === "";
+      cert.style.display = isHidden ? "block" : "none";
+      btn.textContent = isHidden ? "🙈 Hide Certificate" : "🎖️ View Honors Certificate";
+      if (isHidden) {
+        cert.scrollIntoView({ behavior: "smooth" });
+      }
+    }
+
+    function printMarksheet() {
+      document.body.classList.remove("print-cert-only");
+      window.print();
+    }
+
+    function printCertificate() {
+      document.body.classList.add("print-cert-only");
+      window.print();
+      document.body.classList.remove("print-cert-only");
+    }
+
+    window.addEventListener("DOMContentLoaded", async () => {
+      const reg = sessionStorage.getItem("logged_in_csea_reg");
+      if (!reg) {
+        window.location.href = "login.html";
+        return;
+      }
+
+      const list = await syncFromCloud();
+      const student = list.find(s => s.reg === reg);
+      if (!student) {
+        logout();
+        return;
+      }
+
+      const score = Number(student.hvge) || 0;
+      document.getElementById("r-name").textContent = student.name;
+      document.getElementById("r-reg").textContent = student.reg;
+      document.getElementById("r-aim").textContent = student.aim || "Software Engineer";
+      document.getElementById("r-mark").textContent = `${score} / 50`;
+
+      if (score >= 35) {
+        const badgeTitle = score >= 38 ? "👑 Ethics Champion" : score >= 36 ? "🌟 Equality Star" : "🏅 Honor Roll";
+        document.getElementById("badge-label").textContent = badgeTitle;
+        document.getElementById("topper-banner").style.display = "block";
+        document.getElementById("cert-toggle-btn").style.display = "inline-flex";
+
+        // Populate Digital Certificate
+        document.getElementById("c-name").textContent = student.name;
+        document.getElementById("c-reg").textContent = student.reg;
+        document.getElementById("c-score").textContent = `${score} / 50`;
+        document.getElementById("c-badge").textContent = badgeTitle;
+      }
+
+      document.getElementById("r-status").innerHTML = score >= 25
+        ? `<span class="badge-pass">PASS</span>`
+        : `<span class="badge-fail">RE-APPEAR</span>`;
+
+      // Track that this student has viewed their result in Cloud
+      if (!student.viewedResult) {
+        student.viewedResult = true;
+        await saveStudents(list);
+      }
+    });
+  </script>
+</body>
+</html>

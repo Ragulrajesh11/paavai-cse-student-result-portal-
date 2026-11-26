@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Faculty Admin Panel | MC23303 HVGE</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .admin-layout { display: grid; grid-template-columns: 330px 1fr; gap: 1.5rem; align-items: start; }
+    @media (max-width: 900px) { .admin-layout { grid-template-columns: 1fr; } }
+    .admin-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    .admin-table th, .admin-table td { padding: 0.7rem; border-bottom: 1px solid var(--border); text-align: left; }
+    .admin-table th { background: #0f172a; color: #a5b4fc; position: sticky; top: 0; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <a href="index.html" class="brand">
+      <div class="brand-logo">HV</div>
+      <div>
+        <h1>Faculty Admin Control Panel</h1>
+        <span>Mr. M. Ragul, TRA in CSE Department • CSE - A</span>
+      </div>
+    </a>
+    <div class="nav-links">
+      <a href="index.html" class="btn btn-outline">View Student Site</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Lock Box -->
+    <div id="lock-screen" class="auth-box glass-card">
+      <h3>🔒 Admin Authentication</h3>
+      <p style="font-size:0.82rem; color:var(--muted); margin:0.4rem 0 1.2rem;">
+        Restricted to Course Faculty (Mr. M. Ragul). Enter passcode to manage CSE-A marks.
+      </p>
+      <form onsubmit="unlock(event)">
+        <div class="form-group">
+          <label>Admin Passcode</label>
+          <input type="password" id="admin-pass" class="form-control" placeholder="Enter passcode" required />
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Unlock Admin Panel</button>
+      </form>
+    </div>
+
+    <!-- CRUD Workspace -->
+    <div id="crud-panel" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; margin-bottom:1.4rem;">
+        <h2>CSE - A Master Records (<span id="total-count">0</span> Students)</h2>
+        <div style="display:flex; gap:0.6rem; flex-wrap:wrap;">
+          <button class="btn btn-emerald" onclick="copyUpdatedDataJS()">📋 Copy Updated data.js for GitHub</button>
+          <button class="btn btn-outline" onclick="resetDefaults()">↺ Reset Sheet Defaults</button>
+        </div>
+      </div>
+
+      <div class="admin-layout">
+        <!-- Create / Update Student -->
+        <div class="glass-card">
+          <h4 id="form-heading" style="margin-bottom:1rem;">➕ Add / Edit Student</h4>
+          <form onsubmit="saveRecord(event)">
+            <input type="hidden" id="orig-reg" />
+            <div class="form-group">
+              <label>Register Number</label>
+              <input type="text" id="f-reg" class="form-control" placeholder="622125104001" required />
+            </div>
+            <div class="form-group">
+              <label>Student Name</label>
+              <input type="text" id="f-name" class="form-control" placeholder="AATHESWARAN A" required />
+            </div>
+            <div class="form-group">
+              <label>Career Aim</label>
+              <input type="text" id="f-aim" class="form-control" value="Software Engineer" required />
+            </div>
+            <div class="form-group">
+              <label>MC23303 HVGE Mark (Out of 50)</label>
+              <input type="number" id="f-mark" class="form-control" min="0" max="50" required />
+            </div>
+            <div style="display:flex; gap:0.5rem;">
+              <button type="submit" class="btn btn-primary" style="flex:1;">Save Record</button>
+              <button type="button" class="btn btn-outline" onclick="clearForm()">Clear</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Read / Delete Table -->
+        <div class="glass-card">
+          <input type="text" id="adm-search" class="form-control" style="margin-bottom:1rem;" placeholder="Search by Register No or Name..." oninput="renderTable()" />
+          <div style="max-height:560px; overflow-y:auto;">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Reg No</th>
+                  <th>Name</th>
+                  <th>HVGE (50)</th>
+                  <th>Status</th>
+                  <th>Registered</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="adm-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="data.js"></script>
+  <script>
+    const FACULTY_PASS = "ragul2026"; // Your Admin Passcode
+
+    function showToast(msg, err = false) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.style.borderLeftColor = err ? "var(--danger)" : "var(--emerald)";
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 3200);
+    }
+
+    function unlock(e) {
+      e.preventDefault();
+      if (document.getElementById("admin-pass").value === FACULTY_PASS) {
+        sessionStorage.setItem("csea_admin_auth", "1");
+        document.getElementById("lock-screen").style.display = "none";
+        document.getElementById("crud-panel").style.display = "block";
+        renderTable();
+      } else {
+        showToast("Invalid Admin Passcode!", true);
+      }
+    }
+
+    function renderTable() {
+      const list = getStudents();
+      const q = document.getElementById("adm-search").value.toLowerCase();
+      document.getElementById("total-count").textContent = list.length;
+      const tbody = document.getElementById("adm-tbody");
+      tbody.innerHTML = "";
+
+      list
+        .filter(s => s.name.toLowerCase().includes(q) || s.reg.toLowerCase().includes(q))
+        .forEach(s => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td><strong>${s.reg}</strong></td>
+            <td>${s.name}</td>
+            <td><strong>${s.hvge}</strong> / 50</td>
+            <td>${Number(s.hvge) >= 25 ? '<span class="badge-pass">PASS</span>' : '<span class="badge-fail">FAIL</span>'}</td>
+            <td>${s.password ? "✅ Yes" : "⏳ No"}</td>
+            <td style="display:flex; gap:0.4rem;">
+              <button class="btn btn-outline" style="padding:0.35rem 0.65rem; font-size:0.78rem;" onclick="editRow('${s.reg}')">Edit</button>
+              <button class="btn btn-danger" onclick="deleteRow('${s.reg}')">Delete</button>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+    }
+
+    function saveRecord(e) {
+      e.preventDefault();
+      const orig = document.getElementById("orig-reg").value;
+      const reg = document.getElementById("f-reg").value.trim();
+      const name = document.getElementById("f-name").value.trim().toUpperCase();
+      const aim = document.getElementById("f-aim").value.trim();
+      const hvge = Number(document.getElementById("f-mark").value);
+
+      const list = getStudents();
+      if (orig) {
+        const idx = list.findIndex(s => s.reg === orig);
+        if (idx !== -1) {
+          list[idx] = { ...list[idx], reg, name, aim, hvge };
+          showToast(`Updated ${name}`);
+        }
+      } else {
+        if (list.some(s => s.reg === reg)) {
+          showToast("Register Number already exists! Click Edit instead.", true);
+          return;
+        }
+        list.push({ sno: list.length + 1, reg, name, aim, hvge, password: "" });
+        showToast(`Added ${name}`);
+      }
+
+      saveStudents(list);
+      clearForm();
+      renderTable();
+    }
+
+    function editRow(reg) {
+      const s = getStudents().find(x => x.reg === reg);
+      if (!s) return;
+      document.getElementById("form-heading").textContent = "✏️ Edit Student";
+      document.getElementById("orig-reg").value = s.reg;
+      document.getElementById("f-reg").value = s.reg;
+      document.getElementById("f-name").value = s.name;
+      document.getElementById("f-aim").value = s.aim;
+      document.getElementById("f-mark").value = s.hvge;
+    }
+
+    function deleteRow(reg) {
+      if (!confirm(`Delete student ${reg}?`)) return;
+      const list = getStudents().filter(s => s.reg !== reg);
+      saveStudents(list);
+      renderTable();
+      showToast(`Deleted ${reg}`);
+    }
+
+    function clearForm() {
+      document.getElementById("form-heading").textContent = "➕ Add / Edit Student";
+      document.getElementById("orig-reg").value = "";
+      document.getElementById("f-reg").value = "";
+      document.getElementById("f-name").value = "";
+      document.getElementById("f-aim").value = "Software Engineer";
+      document.getElementById("f-mark").value = "";
+    }
+
+    function resetDefaults() {
+      if (!confirm("Reset all records back to the original 62 CSE-A sheet marks?")) return;
+      localStorage.removeItem(STORAGE_KEY);
+      renderTable();
+      showToast("Restored original CSE-A sheet data");
+    }
+
+    function copyUpdatedDataJS() {
+      const list = getStudents();
+      const output = `const defaultStudents = ${JSON.stringify(list, null, 2)};`;
+      navigator.clipboard.writeText(output).then(() => {
+        showToast("Copied! Replace defaultStudents in data.js and push to GitHub.");
+      });
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      if (sessionStorage.getItem("csea_admin_auth") === "1") {
+        document.getElementById("lock-screen").style.display = "none";
+        document.getElementById("crud-panel").style.display = "block";
+        renderTable();
+      }
+    });
+  </script>
+</body>
+</html>

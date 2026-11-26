@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Registration | MC23303 HVGE</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <header>
+    <a href="index.html" class="brand">
+      <div class="brand-logo">HV</div>
+      <div>
+        <h1>MC23303 • Human Values & Gender Equality</h1>
+        <span>CSE - A Section • Paavai Engineering College</span>
+      </div>
+    </a>
+    <div class="nav-links">
+      <a href="index.html" class="btn btn-outline">← Home</a>
+      <a href="login.html" class="btn btn-primary">Student Login</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="auth-box glass-card">
+      <h2 style="text-align:center; margin-bottom:0.3rem;">Student Registration</h2>
+      <p style="text-align:center; font-size:0.82rem; color:var(--muted); margin-bottom:1.5rem;">
+        Register using your CSE-A Register Number (e.g. 622125104006) to sync your account across all devices.
+      </p>
+
+      <form onsubmit="registerStudent(event)">
+        <div class="form-group">
+          <label>Register Number</label>
+          <input type="text" id="reg-no" class="form-control" placeholder="622125104006" required />
+        </div>
+        <div class="form-group">
+          <label>Your Career Aim / Goal</label>
+          <input type="text" id="reg-aim" class="form-control" placeholder="e.g. AI Developer / Full Stack Engineer" required />
+        </div>
+        <div class="form-group">
+          <label>Create Password</label>
+          <input type="password" id="reg-pass" class="form-control" placeholder="Create your password" required />
+        </div>
+        <button type="submit" id="reg-btn" class="btn btn-emerald" style="width:100%;">Complete Registration</button>
+      </form>
+
+      <p style="text-align:center; font-size:0.82rem; color:var(--muted); margin-top:1.2rem;">
+        Already registered? <a href="login.html" style="color:#a5b4fc; font-weight:600;">Login here →</a>
+      </p>
+    </div>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="data.js"></script>
+  <script>
+    function showToast(msg, error = false) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.style.borderLeftColor = error ? "var(--danger)" : "var(--emerald)";
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 3200);
+    }
+
+    async function registerStudent(e) {
+      e.preventDefault();
+      const btn = document.getElementById("reg-btn");
+      btn.disabled = true;
+      btn.textContent = "Syncing with Cloud...";
+
+      const reg = document.getElementById("reg-no").value.trim();
+      const aim = document.getElementById("reg-aim").value.trim();
+      const pass = document.getElementById("reg-pass").value.trim();
+
+      // Always pull latest cloud state before modifying so no other student's registration is overwritten
+      const list = await syncFromCloud();
+      const student = list.find(s => s.reg === reg);
+
+      if (!student) {
+        showToast("Register Number not found in CSE-A class list!", true);
+        btn.disabled = false;
+        btn.textContent = "Complete Registration";
+        return;
+      }
+      if (student.password) {
+        showToast("Already registered! Redirecting to login...", true);
+        setTimeout(() => window.location.href = "login.html", 1200);
+        return;
+      }
+
+      student.aim = aim;
+      student.password = pass;
+      await saveStudents(list);
+
+      showToast(`Registration synced to Cloud for ${student.name}! Redirecting...`);
+      setTimeout(() => window.location.href = "login.html", 1200);
+    }
+  </script>
+</body>
+</html>

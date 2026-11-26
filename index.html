@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MC23303 HVGE | CSE-A Paavai Engineering College</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <header>
+    <a href="index.html" class="brand">
+      <div class="brand-logo">HV</div>
+      <div>
+        <h1>MC23303 • Human Values & Gender Equality</h1>
+        <span>CSE - A Section • Paavai Engineering College, Namakkal</span>
+      </div>
+    </a>
+    <div class="nav-links">
+      <a href="register.html" class="btn btn-outline">New Registration</a>
+      <a href="login.html" class="btn btn-primary">Check Your Result →</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Hero -->
+    <div style="text-align:center; margin-bottom:2rem;">
+      <span style="display:inline-block; padding:0.35rem 1rem; border-radius:999px; background:rgba(99,102,241,0.18); color:#a5b4fc; font-size:0.8rem; font-weight:600; margin-bottom:0.8rem;">
+        ✨ CSE - A Interactive Classroom Portal • 62 Students
+      </span>
+      <h2 style="font-size:clamp(1.8rem, 4vw, 2.9rem); font-weight:800; background:var(--grad); -webkit-background-clip:text; -webkit-text-fill-color:transparent;">
+        Human Values & Gender Equality
+      </h2>
+      <p style="color:var(--muted); max-width:650px; margin:0.6rem auto 1.4rem; font-size:0.95rem;">
+        Course Faculty: <strong>Mr. M. Ragul, TRA in CSE Department</strong> • Explore our floating CSE-A student bubble wall, participate in classroom activities, or log in to view your confidential MC23303 result.
+      </p>
+      <div style="display:flex; justify-content:center; gap:0.9rem; flex-wrap:wrap;">
+        <a href="login.html" class="btn btn-primary">🎓 Check Your Result</a>
+        <a href="register.html" class="btn btn-emerald">📝 First-Time Student Registration</a>
+      </div>
+    </div>
+
+    <!-- Fun Classroom Activities Bar -->
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(290px, 1fr)); gap:1.2rem; margin-bottom:2.2rem;">
+      <div class="glass-card" style="text-align:center;">
+        <h4>🎡 Random Student Spotlight</h4>
+        <p style="font-size:0.8rem; color:var(--muted); margin:0.3rem 0 0.9rem;">Pick a student from CSE-A for classroom discussion</p>
+        <div id="spotlight-name" style="font-size:1.15rem; font-weight:700; color:#f472b6;">Click Spin!</div>
+        <div id="spotlight-reg" style="font-size:0.78rem; color:var(--muted); margin-bottom:0.9rem;">622125104XXX</div>
+        <button class="btn btn-primary" style="width:100%;" onclick="spinStudent()">🎲 Spin CSE-A Wheel</button>
+      </div>
+
+      <div class="glass-card" style="text-align:center;">
+        <h4>🤝 Equality & Dignity Pledge</h4>
+        <p style="font-size:0.8rem; color:var(--muted); margin:0.3rem 0 0.9rem;">"I respect every peer equally regardless of gender or background."</p>
+        <div id="pledge-num" style="font-size:2rem; font-weight:800; color:var(--emerald);">62</div>
+        <div style="font-size:0.75rem; color:var(--muted); margin-bottom:0.9rem;">CSE-A Pledges Signed</div>
+        <button class="btn btn-emerald" style="width:100%;" onclick="addPledge()">✋ Sign Pledge</button>
+      </div>
+    </div>
+
+    <!-- Search + Floating Bubbles Header -->
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; margin-bottom:1rem;">
+      <h3>🫧 CSE - A Students Bubble Wall (<span id="bubble-count">62</span> Students)</h3>
+      <input type="text" id="bubble-search" class="form-control" style="max-width:290px;" placeholder="Search student name or reg no..." oninput="renderBubbles()" />
+    </div>
+
+    <!-- Full Screen Animated Student Bubbles (Names & Reg No ONLY - Zero Marks Exposed) -->
+    <div class="bubble-arena" id="bubble-arena"></div>
+  </main>
+
+  <script src="data.js"></script>
+  <script>
+    let studentsList = getStudents();
+
+    function renderBubbles() {
+      const arena = document.getElementById("bubble-arena");
+      const q = document.getElementById("bubble-search").value.toLowerCase();
+      document.getElementById("bubble-count").textContent = studentsList.length;
+      arena.innerHTML = "";
+
+      const filtered = studentsList.filter(s =>
+        s.name.toLowerCase().includes(q) || s.reg.toLowerCase().includes(q)
+      );
+
+      const colors = [
+        "rgba(99, 102, 241, 0.24)",
+        "rgba(236, 72, 153, 0.22)",
+        "rgba(6, 182, 212, 0.22)",
+        "rgba(16, 185, 129, 0.22)",
+        "rgba(245, 158, 11, 0.20)"
+      ];
+
+      filtered.forEach((s, i) => {
+        const bubble = document.createElement("div");
+        bubble.className = "student-bubble";
+        const dur = (3.8 + (i % 5) * 0.65).toFixed(2);
+        const delay = ((i % 7) * -0.45).toFixed(2);
+        const tx = ((i % 2 === 0 ? 1 : -1) * (6 + (i % 6))).toFixed(0);
+        const ty = (-8 - (i % 8)).toFixed(0);
+
+        bubble.style.setProperty("--dur", `${dur}s`);
+        bubble.style.setProperty("--delay", `${delay}s`);
+        bubble.style.setProperty("--tx", `${tx}px`);
+        bubble.style.setProperty("--ty", `${ty}px`);
+        bubble.style.background = `radial-gradient(circle at 30% 30%, ${colors[i % colors.length]}, rgba(15, 23, 42, 0.75))`;
+
+        bubble.innerHTML = `
+          <span class="b-name">${s.name}</span>
+          <span class="b-reg">${s.reg}</span>
+        `;
+        arena.appendChild(bubble);
+      });
+    }
+
+    function spinStudent() {
+      let count = 0;
+      const timer = setInterval(() => {
+        const pick = studentsList[Math.floor(Math.random() * studentsList.length)];
+        document.getElementById("spotlight-name").textContent = pick.name;
+        document.getElementById("spotlight-reg").textContent = pick.reg;
+        count++;
+        if (count > 16) clearInterval(timer);
+      }, 70);
+    }
+
+    function addPledge() {
+      const el = document.getElementById("pledge-num");
+      const val = parseInt(el.textContent, 10) + 1;
+      el.textContent = val;
+      localStorage.setItem("csea_pledges", val);
+    }
+
+    window.addEventListener("DOMContentLoaded", async () => {
+      const savedPledge = localStorage.getItem("csea_pledges");
+      if (savedPledge) document.getElementById("pledge-num").textContent = savedPledge;
+      studentsList = await syncFromCloud();
+      renderBubbles();
+    });
+  </script>
+</body>
+</html>
