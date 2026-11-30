@@ -5,18 +5,139 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Student Result | MC23303 HVGE</title>
   <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
   <style>
+    /* Dramatic Card Entrance Animation */
+    .result-card {
+      animation: cardEntrance 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      position: relative;
+      overflow: hidden;
+    }
+
+    @keyframes cardEntrance {
+      0% { opacity: 0; transform: translateY(45px) scale(0.92); filter: blur(6px); }
+      100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+    }
+
+    /* Animated Shimmer Border Sweep */
+    .result-card::after {
+      content: "";
+      position: absolute;
+      top: 0; left: -100%;
+      width: 60%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.06), transparent);
+      transform: skewX(-20deg);
+      animation: shineSweep 3.5s infinite;
+      pointer-events: none;
+    }
+
+    @keyframes shineSweep {
+      0% { left: -100%; }
+      50%, 100% { left: 160%; }
+    }
+
     .star-banner {
       display: none;
       margin-top: 1rem;
       padding: 0.9rem 1rem;
       border-radius: 14px;
-      background: linear-gradient(135deg, rgba(245, 158, 11, 0.24), rgba(236, 72, 153, 0.2));
-      border: 1px solid rgba(251, 191, 36, 0.65);
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.28), rgba(236, 72, 153, 0.24));
+      border: 1px solid rgba(251, 191, 36, 0.75);
       color: #fde68a;
       font-weight: 700;
       text-align: center;
       font-size: 0.92rem;
+      animation: pulseBanner 1.8s infinite alternate;
+    }
+
+    @keyframes pulseBanner {
+      from { transform: scale(1); box-shadow: 0 0 10px rgba(251, 191, 36, 0.2); }
+      to { transform: scale(1.02); box-shadow: 0 0 24px rgba(251, 191, 36, 0.55); }
+    }
+
+    /* Circular SVG Gauge Cards */
+    .score-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1.1rem;
+      margin: 1.5rem 0;
+    }
+    @media (max-width: 640px) {
+      .score-cards-grid { grid-template-columns: 1fr; }
+    }
+    .score-box {
+      background: rgba(7, 11, 20, 0.78);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 1.3rem 1rem;
+      text-align: center;
+      transition: transform 0.35s ease, box-shadow 0.35s ease;
+      animation: popGauge 0.75s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+    }
+    .score-box:nth-child(1) { animation-delay: 0.2s; }
+    .score-box:nth-child(2) { animation-delay: 0.45s; }
+    .score-box:nth-child(3) { animation-delay: 0.7s; border-color: rgba(16, 185, 129, 0.45); }
+
+    .score-box:hover {
+      transform: translateY(-6px) scale(1.03);
+      box-shadow: 0 12px 28px rgba(99, 102, 241, 0.28);
+    }
+
+    @keyframes popGauge {
+      from { opacity: 0; transform: scale(0.75) translateY(20px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .ring-wrap {
+      position: relative;
+      width: 112px;
+      height: 112px;
+      margin: 0.6rem auto;
+      display: grid;
+      place-items: center;
+    }
+    .ring-wrap svg {
+      position: absolute;
+      inset: 0;
+      transform: rotate(-90deg);
+    }
+    .ring-bg {
+      fill: none;
+      stroke: rgba(255, 255, 255, 0.09);
+      stroke-width: 9;
+    }
+    .ring-progress {
+      fill: none;
+      stroke-width: 9;
+      stroke-linecap: round;
+      stroke-dasharray: 283;
+      stroke-dashoffset: 283;
+      transition: stroke-dashoffset 2.1s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .score-num {
+      font-size: 1.75rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      z-index: 2;
+    }
+
+    .badge-pass, .badge-fail {
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .status-reveal {
+      opacity: 0;
+      transform: scale(0.4) rotate(-8deg);
+      transition: all 0.65s cubic-bezier(0.34, 1.56, 0.64, 1);
+      display: inline-block;
+    }
+    .status-reveal.visible {
+      opacity: 1;
+      transform: scale(1.05) rotate(0deg);
     }
 
     /* Digital Appreciation Certificate Card */
@@ -29,7 +150,8 @@
       background: linear-gradient(145deg, #111827, #1e1b4b);
       border: 3px double #fbbf24;
       text-align: center;
-      box-shadow: 0 20px 50px rgba(245, 158, 11, 0.2);
+      box-shadow: 0 20px 50px rgba(245, 158, 11, 0.25);
+      animation: cardEntrance 0.7s ease;
     }
     .cert-box h3 {
       font-size: 1.45rem;
@@ -48,11 +170,8 @@
       padding: 0 1.5rem 0.25rem;
     }
 
-    /* Clean Print Rules: Prints either Marksheet OR Certificate cleanly */
     @media print {
-      body.print-cert-only #result-wrapper {
-        display: none !important;
-      }
+      body.print-cert-only #result-wrapper { display: none !important; }
       body.print-cert-only #certificate-card {
         display: block !important;
         background: #fff !important;
@@ -60,12 +179,8 @@
         border: 4px double #b45309 !important;
         box-shadow: none !important;
       }
-      body.print-cert-only #certificate-card * {
-        color: #000 !important;
-      }
-      body:not(.print-cert-only) #certificate-card {
-        display: none !important;
-      }
+      body.print-cert-only #certificate-card * { color: #000 !important; }
+      body:not(.print-cert-only) #certificate-card { display: none !important; }
     }
   </style>
 </head>
@@ -86,15 +201,15 @@
   </header>
 
   <main class="container">
-    <!-- Standard Isolated Marksheet -->
+    <!-- Isolated Marksheet -->
     <div class="result-card glass-card" id="result-wrapper">
       <div style="text-align:center; border-bottom:1px solid var(--border); padding-bottom:1rem;">
         <h2 style="font-size:1.25rem; font-weight:800;">PAAVAI ENGINEERING COLLEGE (AUTONOMOUS)</h2>
         <p style="font-size:0.84rem; color:#a5b4fc;">Department of Computer Science and Engineering • Section: CSE - A</p>
-        <p style="font-size:0.78rem; color:var(--muted); margin-top:4px;">Consolidated Internal Assessment Result Statement</p>
+        <p style="font-size:0.78rem; color:var(--muted); margin-top:4px;">Consolidated Internal Assessment (CIA-I & CIA-II) Statement</p>
       </div>
 
-      <!-- Gold Star Achievement Banner for 35+ Scorers -->
+      <!-- Achievement Banner for Passed Students -->
       <div id="topper-banner" class="star-banner">
         🏆 HONORS BADGE: <span id="badge-label">Ethics Star</span> in MC23303 – Human Values & Gender Equality!
       </div>
@@ -109,8 +224,8 @@
           <strong id="r-reg">Loading...</strong>
         </div>
         <div>
-          <span>Class & Section</span>
-          <strong>II Year CSE - A</strong>
+          <span>Class & Subject</span>
+          <strong>CSE - A • MC23303 (HVGE)</strong>
         </div>
         <div>
           <span>Career Aim / Goal</span>
@@ -118,23 +233,73 @@
         </div>
       </div>
 
+      <!-- Circular Animated Ring Gauges -->
+      <div class="score-cards-grid">
+        <div class="score-box">
+          <span style="font-size:0.76rem; color:var(--muted); font-weight:600;">CIA - I INTERNAL</span>
+          <div class="ring-wrap">
+            <svg width="112" height="112">
+              <circle class="ring-bg" cx="56" cy="56" r="45"></circle>
+              <circle class="ring-progress" id="ring-cia1" cx="56" cy="56" r="45" stroke="#38bdf8"></circle>
+            </svg>
+            <div class="score-num" style="color:#38bdf8;" id="anim-cia1">0</div>
+          </div>
+          <div style="font-size:0.75rem; color:var(--muted);">Out of 50 (Pass: 25)</div>
+        </div>
+
+        <div class="score-box">
+          <span style="font-size:0.76rem; color:var(--muted); font-weight:600;">CIA - II INTERNAL</span>
+          <div class="ring-wrap">
+            <svg width="112" height="112">
+              <circle class="ring-bg" cx="56" cy="56" r="45"></circle>
+              <circle class="ring-progress" id="ring-cia2" cx="56" cy="56" r="45" stroke="#c084fc"></circle>
+            </svg>
+            <div class="score-num" style="color:#c084fc;" id="anim-cia2">0</div>
+          </div>
+          <div style="font-size:0.75rem; color:var(--muted);">Out of 50 (Pass: 25)</div>
+        </div>
+
+        <div class="score-box">
+          <span style="font-size:0.76rem; color:var(--muted); font-weight:600;">COMBINED TOTAL</span>
+          <div class="ring-wrap">
+            <svg width="112" height="112">
+              <circle class="ring-bg" cx="56" cy="56" r="45"></circle>
+              <circle class="ring-progress" id="ring-total" cx="56" cy="56" r="45" stroke="#10b981"></circle>
+            </svg>
+            <div class="score-num" style="color:#34d399;" id="anim-total">0</div>
+          </div>
+          <div style="font-size:0.75rem; color:var(--muted);">Out of 100 (Pass: 50)</div>
+        </div>
+      </div>
+
+      <!-- Detailed Table -->
       <table class="marks-table">
         <thead>
           <tr>
-            <th>Subject Code</th>
-            <th>Subject Name</th>
+            <th>Component</th>
             <th>Max Marks</th>
             <th>Marks Scored</th>
-            <th>Result</th>
+            <th>Remarks</th>
           </tr>
         </thead>
         <tbody>
           <tr>
-            <td><strong>MC23303</strong></td>
-            <td>Human Values and Gender Equality (HVGE)</td>
+            <td>CIA - I (First Internal Assessment)</td>
             <td>50</td>
-            <td style="font-size:1.1rem; font-weight:800; color:#38bdf8;" id="r-mark">-</td>
-            <td id="r-status">-</td>
+            <td id="t-cia1">-</td>
+            <td id="s-cia1">-</td>
+          </tr>
+          <tr>
+            <td>CIA - II (Second Internal Assessment)</td>
+            <td>50</td>
+            <td id="t-cia2">-</td>
+            <td id="s-cia2">-</td>
+          </tr>
+          <tr style="background:rgba(99, 102, 241, 0.12); font-weight:700;">
+            <td>OVERALL INTERNAL RESULT (CIA-I + CIA-II)</td>
+            <td>100</td>
+            <td style="font-size:1.1rem; color:#38bdf8;" id="t-total">-</td>
+            <td><span id="r-status" class="status-reveal">-</span></td>
           </tr>
         </tbody>
       </table>
@@ -142,7 +307,7 @@
       <div class="evaluator-sign">
         <div>
           <strong>Paper Correction & Evaluation By:</strong><br />
-          <span style="color:#fff; font-weight:600;">Mr. M. Ragul, TRA in CSE Department</span>
+          <span style="color:#fff; font-weight:600;">Mr.M.Ragul TRA-CSE</span>
         </div>
         <div class="no-print" style="display:flex; gap:0.6rem; flex-wrap:wrap;">
           <button id="cert-toggle-btn" class="btn btn-emerald" style="display:none;" onclick="toggleCertificate()">🎖️ View Honors Certificate</button>
@@ -152,26 +317,26 @@
       </div>
     </div>
 
-    <!-- Digital Appreciation Certificate (Shown only for 35+ Toppers) -->
+    <!-- Digital Appreciation Certificate (Available for all Passed Students) -->
     <div class="cert-box" id="certificate-card">
       <div style="font-size:0.8rem; color:#a5b4fc; font-weight:600;">PAAVAI ENGINEERING COLLEGE (AUTONOMOUS), NAMAKKAL</div>
       <div style="font-size:0.75rem; color:var(--muted); margin-bottom:0.8rem;">DEPARTMENT OF COMPUTER SCIENCE AND ENGINEERING</div>
-      <h3>Certificate of Excellence</h3>
-      <p style="font-size:0.85rem; color:#cbd5e1;">This honors badge is proudly awarded to</p>
+      <h3 id="cert-heading">Certificate of Honors</h3>
+      <p style="font-size:0.85rem; color:#cbd5e1;">This certificate is proudly awarded to</p>
       <div class="cert-name" id="c-name">STUDENT NAME</div>
       <div style="font-size:0.8rem; color:#94a3b8; font-family:monospace; margin-bottom:0.9rem;" id="c-reg">622125104XXX</div>
       <p style="font-size:0.88rem; color:#e2e8f0; max-width:520px; margin:0 auto 1.4rem; line-height:1.6;">
-        of <strong>CSE - A</strong> for outstanding academic performance and exemplary understanding in
-        <strong>MC23303 – Human Values and Gender Equality</strong> with a score of <strong style="color:#fbbf24;" id="c-score">38 / 50</strong>.
+        of <strong>CSE - A</strong> for commendable performance in CIA-I & CIA-II for
+        <strong>MC23303 – Human Values and Gender Equality</strong> with a combined score of <strong style="color:#fbbf24;" id="c-score">63 / 100</strong>.
       </p>
       <div style="display:flex; justify-content:space-between; align-items:flex-end; border-top:1px solid rgba(255,255,255,0.12); padding-top:1rem; font-size:0.8rem;">
         <div style="text-align:left; color:var(--muted);">
           Badge Earned:<br />
-          <strong style="color:#fbbf24;" id="c-badge">👑 Ethics Champion</strong>
+          <strong style="color:#fbbf24;" id="c-badge">🌟 Equality Star</strong>
         </div>
         <div style="text-align:right;">
-          <strong style="color:#fff;">Mr. M. Ragul</strong><br />
-          <span style="color:#a5b4fc;">TRA in CSE Department</span>
+          <strong style="color:#fff;">Mr.M.Ragul</strong><br />
+          <span style="color:#a5b4fc;">TRA-CSE</span>
         </div>
       </div>
       <div class="no-print" style="margin-top:1.4rem;">
@@ -180,7 +345,7 @@
     </div>
   </main>
 
-  <script src="data.js"></script>
+  <script src="data.js?v=6"></script>
   <script>
     function logout() {
       sessionStorage.removeItem("logged_in_csea_reg");
@@ -193,9 +358,7 @@
       const isHidden = cert.style.display === "none" || cert.style.display === "";
       cert.style.display = isHidden ? "block" : "none";
       btn.textContent = isHidden ? "🙈 Hide Certificate" : "🎖️ View Honors Certificate";
-      if (isHidden) {
-        cert.scrollIntoView({ behavior: "smooth" });
-      }
+      if (isHidden) cert.scrollIntoView({ behavior: "smooth" });
     }
 
     function printMarksheet() {
@@ -209,6 +372,36 @@
       document.body.classList.remove("print-cert-only");
     }
 
+    function animateGauge(numEl, ringEl, target, maxVal, duration = 2100, isAbsent = false) {
+      const circumference = 283;
+      if (isAbsent) {
+        numEl.textContent = "AB";
+        numEl.style.color = "#f87171";
+        ringEl.style.stroke = "#ef4444";
+        ringEl.style.strokeDashoffset = circumference * 0.85;
+        return;
+      }
+
+      const ratio = Math.min(target / maxVal, 1);
+      setTimeout(() => {
+        ringEl.style.strokeDashoffset = circumference - (circumference * ratio);
+      }, 200);
+
+      const startTime = performance.now();
+      function tick(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        numEl.textContent = Math.round(eased * target);
+        if (progress < 1) {
+          requestAnimationFrame(tick);
+        } else {
+          numEl.textContent = target;
+        }
+      }
+      requestAnimationFrame(tick);
+    }
+
     window.addEventListener("DOMContentLoaded", async () => {
       const reg = sessionStorage.getItem("logged_in_csea_reg");
       if (!reg) {
@@ -216,37 +409,89 @@
         return;
       }
 
-      const list = await syncFromCloud();
-      const student = list.find(s => s.reg === reg);
+      let list = getStudents();
+      let student = list.find(s => s.reg === reg);
+
+      try {
+        const cloudList = await syncFromCloud();
+        if (Array.isArray(cloudList) && cloudList.length > 0) {
+          list = cloudList;
+          student = list.find(s => s.reg === reg) || student;
+        }
+      } catch (e) {}
+
       if (!student) {
         logout();
         return;
       }
 
-      const score = Number(student.hvge) || 0;
+      const rawC1 = student.cia1 !== undefined ? student.cia1 : (student.hvge !== undefined ? student.hvge : 0);
+      const rawC2 = student.cia2 !== undefined ? student.cia2 : 0;
+
+      const isC1Absent = String(rawC1).toUpperCase() === "AB";
+      const isC2Absent = String(rawC2).toUpperCase() === "AB";
+      const c1Num = isC1Absent ? 0 : (Number(rawC1) || 0);
+      const c2Num = isC2Absent ? 0 : (Number(rawC2) || 0);
+      const total = c1Num + c2Num;
+      const isOverallPass = total >= 50;
+
       document.getElementById("r-name").textContent = student.name;
       document.getElementById("r-reg").textContent = student.reg;
       document.getElementById("r-aim").textContent = student.aim || "Software Engineer";
-      document.getElementById("r-mark").textContent = `${score} / 50`;
 
-      if (score >= 35) {
-        const badgeTitle = score >= 38 ? "👑 Ethics Champion" : score >= 36 ? "🌟 Equality Star" : "🏅 Honor Roll";
+      animateGauge(document.getElementById("anim-cia1"), document.getElementById("ring-cia1"), c1Num, 50, 1800, isC1Absent);
+      animateGauge(document.getElementById("anim-cia2"), document.getElementById("ring-cia2"), c2Num, 50, 2100, isC2Absent);
+
+      const totalRing = document.getElementById("ring-total");
+      const totalNumEl = document.getElementById("anim-total");
+      if (!isOverallPass) {
+        totalRing.style.stroke = "#ef4444";
+        totalNumEl.style.color = "#f87171";
+      }
+      animateGauge(totalNumEl, totalRing, total, 100, 2400, false);
+
+      document.getElementById("t-cia1").textContent = isC1Absent ? "AB (Absent)" : `${c1Num} / 50`;
+      document.getElementById("s-cia1").innerHTML = isC1Absent
+        ? `<span class="badge-fail">ABSENT</span>`
+        : (c1Num >= 25 ? `<span class="badge-pass">PASS</span>` : `<span class="badge-fail">LOW (&lt;25)</span>`);
+
+      document.getElementById("t-cia2").textContent = isC2Absent ? "AB (Absent)" : `${c2Num} / 50`;
+      document.getElementById("s-cia2").innerHTML = isC2Absent
+        ? `<span class="badge-fail">ABSENT</span>`
+        : (c2Num >= 25 ? `<span class="badge-pass">PASS</span>` : `<span class="badge-fail">LOW (&lt;25)</span>`);
+
+      document.getElementById("t-total").textContent = `${total} / 100`;
+
+      setTimeout(() => {
+        const statusEl = document.getElementById("r-status");
+        statusEl.innerHTML = isOverallPass
+          ? `<span class="badge-pass">🎉 PASS</span>`
+          : `<span class="badge-fail">RE-APPEAR</span>`;
+        statusEl.classList.add("visible");
+
+        if (isOverallPass && typeof confetti === "function") {
+          confetti({ particleCount: 95, spread: 75, origin: { y: 0.6 } });
+        }
+      }, 2100);
+
+      // Unlock Honors Certificate for ALL Passed Students (>= 50/100)
+      if (isOverallPass) {
+        const badgeTitle = total >= 75
+          ? "👑 Ethics Champion (Distinction)"
+          : total >= 60
+          ? "🌟 Equality Star (First Class)"
+          : "🏅 Course Achiever";
+
         document.getElementById("badge-label").textContent = badgeTitle;
         document.getElementById("topper-banner").style.display = "block";
         document.getElementById("cert-toggle-btn").style.display = "inline-flex";
 
-        // Populate Digital Certificate
         document.getElementById("c-name").textContent = student.name;
         document.getElementById("c-reg").textContent = student.reg;
-        document.getElementById("c-score").textContent = `${score} / 50`;
+        document.getElementById("c-score").textContent = `${total} / 100`;
         document.getElementById("c-badge").textContent = badgeTitle;
       }
 
-      document.getElementById("r-status").innerHTML = score >= 25
-        ? `<span class="badge-pass">PASS</span>`
-        : `<span class="badge-fail">RE-APPEAR</span>`;
-
-      // Track that this student has viewed their result in Cloud
       if (!student.viewedResult) {
         student.viewedResult = true;
         await saveStudents(list);
