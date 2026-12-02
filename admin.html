@@ -28,6 +28,32 @@
     .admin-table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
     .admin-table th, .admin-table td { padding: 0.65rem; border-bottom: 1px solid var(--border); text-align: left; }
     .admin-table th { background: #0f172a; color: #a5b4fc; position: sticky; top: 0; z-index: 2; }
+
+    .ab-tag {
+      display: inline-block;
+      padding: 0.15rem 0.5rem;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      background: rgba(239, 68, 68, 0.18);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      cursor: help;
+    }
+
+    .badge-ra {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      background: rgba(245, 158, 11, 0.18);
+      color: #fcd34d;
+      border: 1px solid rgba(245, 158, 11, 0.45);
+    }
   </style>
 </head>
 <body>
@@ -37,7 +63,7 @@
       <div class="brand-logo">HV</div>
       <div>
         <h1>Faculty Admin Control Panel</h1>
-        <span>Mr. M. Ragul, TRA in CSE Department • CSE - A</span>
+        <span>Mr.M.Ragul TRA-CSE • CSE - A</span>
       </div>
     </a>
     <div class="nav-links">
@@ -53,7 +79,7 @@
     <div id="lock-screen" class="auth-box glass-card">
       <h3>🔒 Admin Authentication</h3>
       <p style="font-size:0.82rem; color:var(--muted); margin:0.4rem 0 1.2rem;">
-        Restricted to Course Faculty (Mr. M. Ragul). Enter passcode to manage CSE-A CIA-I & CIA-II marks.
+        Restricted to Course Faculty (Mr.M.Ragul TRA-CSE). Enter passcode to manage CSE-A CIA-I & CIA-II marks.
       </p>
       <form onsubmit="unlock(event)">
         <div class="form-group">
@@ -78,7 +104,7 @@
       <!-- KPI Summary Cards -->
       <div class="stats-row">
         <div class="stat-box">
-          <span>Total CSE-A Students</span>
+          <span>Total Students</span>
           <strong id="kpi-total" style="color:#fff;">0</strong>
         </div>
         <div class="stat-box">
@@ -86,11 +112,11 @@
           <strong id="kpi-pass" style="color:#34d399;">0</strong>
         </div>
         <div class="stat-box">
-          <span>Re-Appear (&lt; 50/100)</span>
-          <strong id="kpi-fail" style="color:#f87171;">0</strong>
+          <span>Re-Appear (RA)</span>
+          <strong id="kpi-ra" style="color:#fcd34d;">0</strong>
         </div>
         <div class="stat-box">
-          <span>Combined Pass %</span>
+          <span>Pass %</span>
           <strong id="kpi-pct" style="color:#38bdf8;">0%</strong>
         </div>
         <div class="stat-box">
@@ -109,7 +135,7 @@
         <div class="glass-card">
           <h4 style="margin-bottom:0.5rem;">📂 Bulk CSV Marks Upload</h4>
           <p style="font-size:0.8rem; color:var(--muted); margin-bottom:1rem;">
-            Upload a <code>.csv</code> file with columns: <strong>RegNo, Name, CIA1, CIA2</strong> (use <code>AB</code> for absent).
+            Upload a <code>.csv</code> file with columns: <strong>RegNo, Name, CIA1, CIA2</strong> (use <code>AB</code> for Absent).
           </p>
           <input type="file" id="csv-file" accept=".csv" class="form-control" style="margin-bottom:0.9rem;" />
           <button class="btn btn-primary" style="width:100%;" onclick="processCSVUpload()">⚡ Import & Sync to Cloud</button>
@@ -135,15 +161,15 @@
               <input type="text" id="f-aim" class="form-control" value="Software Engineer" required />
             </div>
             <div class="form-group">
-              <label>CIA - I Mark (0-50 or AB)</label>
-              <input type="text" id="f-cia1" class="form-control" placeholder="32" required />
+              <label>CIA - I Mark (0-50 or AB for Absent)</label>
+              <input type="text" id="f-cia1" class="form-control" placeholder="32 or AB" required />
             </div>
             <div class="form-group">
-              <label>CIA - II Mark (0-50 or AB)</label>
-              <input type="text" id="f-cia2" class="form-control" placeholder="38" required />
+              <label>CIA - II Mark (0-50 or AB for Absent)</label>
+              <input type="text" id="f-cia2" class="form-control" placeholder="38 or AB" required />
             </div>
             <div style="display:flex; gap:0.5rem;">
-              <button type="submit" class="btn btn-primary" style="flex:1;">Save & Cloud Sync</button>
+              <button type="submit" id="save-btn" class="btn btn-primary" style="flex:1;">Save & Cloud Sync</button>
               <button type="button" class="btn btn-outline" onclick="clearForm()">Clear</button>
             </div>
           </form>
@@ -151,7 +177,16 @@
 
         <!-- Read / Delete Table -->
         <div class="glass-card">
-          <input type="text" id="adm-search" class="form-control" style="margin-bottom:1rem;" placeholder="Search by Register No or Name..." oninput="renderTable()" />
+          <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.75rem; margin-bottom:0.9rem; padding:0.65rem 1rem; border-radius:12px; background:rgba(239,68,68,0.09); border:1px solid rgba(239,68,68,0.3); font-size:0.82rem;">
+            <div>
+              <strong style="color:#f87171;">Note:</strong> <span class="ab-tag">AB</span> indicates <strong>Absent</strong> (shown as <strong>RE-APPEAR</strong>, not Fail).
+            </div>
+            <div id="admin-absent-summary" style="font-weight:700; color:#fca5a5;">
+              Absent — CIA-I: 0 | CIA-II: 0
+            </div>
+          </div>
+
+          <input type="text" id="adm-search" class="form-control" style="margin-bottom:1rem;" placeholder="Search by Register No, Name, or type AB for absent..." oninput="renderTable()" />
           <div style="max-height:560px; overflow-y:auto;">
             <table class="admin-table">
               <thead>
@@ -177,9 +212,9 @@
 
   <div id="toast" class="toast"></div>
 
-  <script src="data.js"></script>
+  <script src="data.js?v=12"></script>
   <script>
-    const FACULTY_PASS = "ragul2026"; // Your Admin Passcode
+    const FACULTY_PASS = "ragul2026";
     let chartInstance = null;
 
     function showToast(msg, err = false) {
@@ -187,7 +222,7 @@
       t.textContent = msg;
       t.style.borderLeftColor = err ? "var(--danger)" : "var(--emerald)";
       t.classList.add("show");
-      setTimeout(() => t.classList.remove("show"), 3200);
+      setTimeout(() => t.classList.remove("show"), 3500);
     }
 
     async function unlock(e) {
@@ -203,41 +238,85 @@
       }
     }
 
+    function isAbsentMark(val) {
+      return String(val).trim().toUpperCase() === "AB";
+    }
+
+    function isStudentAbsent(s) {
+      return isAbsentMark(s.cia1) || isAbsentMark(s.cia2);
+    }
+
+    function formatMarkCell(val) {
+      if (isAbsentMark(val)) {
+        return `<span class="ab-tag" title="Absent">AB (Absent)</span>`;
+      }
+      return val;
+    }
+
+    function getStatusBadge(s, sum) {
+      if (isStudentAbsent(s)) {
+        return `<span class="badge-ra">RE-APPEAR (AB)</span>`;
+      }
+      if (sum >= 50) {
+        return `<span class="badge-pass">PASS</span>`;
+      }
+      return `<span class="badge-ra">RE-APPEAR</span>`;
+    }
+
+    function updateAbsentSummary(list) {
+      const summaryEl = document.getElementById("admin-absent-summary");
+      if (!summaryEl) return;
+
+      const c1Absent = list.filter(s => isAbsentMark(s.cia1)).map(s => s.name);
+      const c2Absent = list.filter(s => isAbsentMark(s.cia2)).map(s => s.name);
+
+      summaryEl.innerHTML = `Absent — CIA-I: ${c1Absent.length} | CIA-II: ${c2Absent.length}`;
+      const details = [];
+      if (c1Absent.length) details.push(`CIA-I Absent: ${c1Absent.join(", ")}`);
+      if (c2Absent.length) details.push(`CIA-II Absent: ${c2Absent.join(", ")}`);
+      summaryEl.title = details.length ? details.join(" | ") : "No absentees";
+    }
+
     function renderTable() {
       const list = getStudents();
-      const q = document.getElementById("adm-search").value.toLowerCase();
+      const q = document.getElementById("adm-search").value.toLowerCase().trim();
       document.getElementById("total-count").textContent = list.length;
 
-      // Update KPI Cards
       const total = list.length;
-      const passed = list.filter(s => getCombinedTotal(s) >= 50).length;
-      const failed = total - passed;
+      const passed = list.filter(s => !isStudentAbsent(s) && getCombinedTotal(s) >= 50).length;
+      const reAppearCount = total - passed;
       const pct = total ? ((passed / total) * 100).toFixed(1) : 0;
       const viewedCount = list.filter(s => s.viewedResult).length;
 
       document.getElementById("kpi-total").textContent = total;
       document.getElementById("kpi-pass").textContent = passed;
-      document.getElementById("kpi-fail").textContent = failed;
+      document.getElementById("kpi-ra").textContent = reAppearCount;
       document.getElementById("kpi-pct").textContent = `${pct}%`;
       document.getElementById("kpi-viewed").textContent = `${viewedCount} / ${total}`;
 
+      updateAbsentSummary(list);
       renderChart(list);
 
       const tbody = document.getElementById("adm-tbody");
       tbody.innerHTML = "";
 
       list
-        .filter(s => s.name.toLowerCase().includes(q) || s.reg.toLowerCase().includes(q))
+        .filter(s =>
+          s.name.toLowerCase().includes(q) ||
+          s.reg.toLowerCase().includes(q) ||
+          String(s.cia1).toLowerCase().includes(q) ||
+          String(s.cia2).toLowerCase().includes(q)
+        )
         .forEach(s => {
           const sum = getCombinedTotal(s);
           const tr = document.createElement("tr");
           tr.innerHTML = `
             <td><strong>${s.reg}</strong></td>
             <td>${s.name}</td>
-            <td>${s.cia1}</td>
-            <td>${s.cia2}</td>
+            <td>${formatMarkCell(s.cia1)}</td>
+            <td>${formatMarkCell(s.cia2)}</td>
             <td><strong>${sum}</strong> / 100</td>
-            <td>${sum >= 50 ? '<span class="badge-pass">PASS</span>' : '<span class="badge-fail">FAIL</span>'}</td>
+            <td>${getStatusBadge(s, sum)}</td>
             <td>${s.password ? "✅ Yes" : "⏳ No"}</td>
             <td>${s.viewedResult ? "👁️ Seen" : "—"}</td>
             <td style="display:flex; gap:0.35rem;">
@@ -251,20 +330,20 @@
 
     function renderChart(list) {
       const ctx = document.getElementById("marksChart").getContext("2d");
-      const bFail = list.filter(s => getCombinedTotal(s) < 50).length;
-      const bMid  = list.filter(s => { const t = getCombinedTotal(s); return t >= 50 && t <= 64; }).length;
-      const bHigh = list.filter(s => { const t = getCombinedTotal(s); return t >= 65 && t <= 74; }).length;
-      const bStar = list.filter(s => getCombinedTotal(s) >= 75).length;
+      const bRA   = list.filter(s => isStudentAbsent(s) || getCombinedTotal(s) < 50).length;
+      const bMid  = list.filter(s => { if (isStudentAbsent(s)) return false; const t = getCombinedTotal(s); return t >= 50 && t <= 64; }).length;
+      const bHigh = list.filter(s => { if (isStudentAbsent(s)) return false; const t = getCombinedTotal(s); return t >= 65 && t <= 74; }).length;
+      const bStar = list.filter(s => !isStudentAbsent(s) && getCombinedTotal(s) >= 75).length;
 
       if (chartInstance) chartInstance.destroy();
       chartInstance = new Chart(ctx, {
         type: "bar",
         data: {
-          labels: ["< 50 (RA)", "50 - 64", "65 - 74", "75+ (Honors)"],
+          labels: ["Re-Appear (<50 / AB)", "50 - 64", "65 - 74", "75+ (Honors)"],
           datasets: [{
             label: "Students",
-            data: [bFail, bMid, bHigh, bStar],
-            backgroundColor: ["#ef4444", "#38bdf8", "#6366f1", "#f59e0b"],
+            data: [bRA, bMid, bHigh, bStar],
+            backgroundColor: ["#f59e0b", "#38bdf8", "#6366f1", "#10b981"],
             borderRadius: 8
           }]
         },
@@ -302,14 +381,14 @@
 
           if (index === 0 && isNaN(Number(cia1)) && cia1 !== "AB") return;
 
-          const existing = list.find(s => s.reg === reg);
+          const existing = list.find(s => String(s.reg).trim() === reg);
           if (existing) {
             if (name) existing.name = name;
             existing.cia1 = cia1;
             existing.cia2 = cia2;
             updatedCount++;
           } else {
-            list.push({ sno: list.length + 1, reg, name, aim: "Software Engineer", cia1, cia2, password: "", viewedResult: false });
+            list.unshift({ sno: list.length + 1, reg, name, aim: "Software Engineer", cia1, cia2, password: "", viewedResult: false });
             updatedCount++;
           }
         });
@@ -323,7 +402,11 @@
 
     function downloadSampleCSV() {
       const list = getStudents();
-      const csvRows = ["RegNo,Name,CIA1,CIA2,Total", ...list.map(s => `${s.reg},${s.name},${s.cia1},${s.cia2},${getCombinedTotal(s)}`)];
+      const csvRows = ["RegNo,Name,CIA1,CIA2,Total,Status", ...list.map(s => {
+        const sum = getCombinedTotal(s);
+        const status = isStudentAbsent(s) ? "RE-APPEAR (AB)" : (sum >= 50 ? "PASS" : "RE-APPEAR");
+        return `${s.reg},${s.name},${s.cia1},${s.cia2},${sum},${status}`;
+      })];
       const blob = new Blob([csvRows.join("\n")], { type: "text/csv" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -334,10 +417,14 @@
 
     async function saveRecord(e) {
       e.preventDefault();
-      const orig = document.getElementById("orig-reg").value;
+      const saveBtn = document.getElementById("save-btn");
+      saveBtn.disabled = true;
+      saveBtn.textContent = "Saving...";
+
+      const orig = document.getElementById("orig-reg").value.trim();
       const reg = document.getElementById("f-reg").value.trim();
       const name = document.getElementById("f-name").value.trim().toUpperCase();
-      const aim = document.getElementById("f-aim").value.trim();
+      const aim = document.getElementById("f-aim").value.trim() || "Software Engineer";
       const rawC1 = document.getElementById("f-cia1").value.trim().toUpperCase();
       const rawC2 = document.getElementById("f-cia2").value.trim().toUpperCase();
       const cia1 = rawC1 === "AB" ? "AB" : Number(rawC1);
@@ -345,33 +432,50 @@
 
       if ((cia1 !== "AB" && (isNaN(cia1) || cia1 < 0 || cia1 > 50)) ||
           (cia2 !== "AB" && (isNaN(cia2) || cia2 < 0 || cia2 > 50))) {
-        showToast("Marks must be between 0 and 50 (or AB)!", true);
+        showToast("Marks must be between 0 and 50 (or AB for Absent)!", true);
+        saveBtn.disabled = false;
+        saveBtn.textContent = "Save & Cloud Sync";
         return;
       }
 
       const list = await syncFromCloud();
       if (orig) {
-        const idx = list.findIndex(s => s.reg === orig);
+        const idx = list.findIndex(s => String(s.reg).trim() === orig);
         if (idx !== -1) {
           list[idx] = { ...list[idx], reg, name, aim, cia1, cia2 };
-          showToast(`Updated & Synced ${name}`);
+          showToast(`Updated ${name} (${reg})!`);
         }
       } else {
-        if (list.some(s => s.reg === reg)) {
-          showToast("Register Number already exists! Click Edit instead.", true);
+        if (list.some(s => String(s.reg).trim() === reg)) {
+          showToast(`Register No ${reg} already exists! Click Edit instead.`, true);
+          saveBtn.disabled = false;
+          saveBtn.textContent = "Save & Cloud Sync";
           return;
         }
-        list.push({ sno: list.length + 1, reg, name, aim, cia1, cia2, password: "", viewedResult: false });
-        showToast(`Added & Synced ${name}`);
+        // Add at top of table so newly added student is immediately visible
+        list.unshift({
+          sno: list.length + 1,
+          reg,
+          name,
+          aim,
+          cia1,
+          cia2,
+          password: "",
+          viewedResult: false
+        });
+        showToast(`Added ${name} (${reg})!`);
       }
 
       await saveStudents(list);
+      document.getElementById("adm-search").value = "";
       clearForm();
       renderTable();
+      saveBtn.disabled = false;
+      saveBtn.textContent = "Save & Cloud Sync";
     }
 
     function editRow(reg) {
-      const s = getStudents().find(x => x.reg === reg);
+      const s = getStudents().find(x => String(x.reg).trim() === String(reg).trim());
       if (!s) return;
       document.getElementById("form-heading").textContent = "✏️ Edit Student";
       document.getElementById("orig-reg").value = s.reg;
@@ -384,7 +488,7 @@
 
     async function deleteRow(reg) {
       if (!confirm(`Delete student ${reg}?`)) return;
-      const list = (await syncFromCloud()).filter(s => s.reg !== reg);
+      const list = (await syncFromCloud()).filter(s => String(s.reg).trim() !== String(reg).trim());
       await saveStudents(list);
       renderTable();
       showToast(`Deleted ${reg}`);
@@ -404,7 +508,7 @@
       if (!confirm("Sync official CIA-I + CIA-II sheet marks to Cloud (preserving student passwords)?")) return;
       const current = await syncFromCloud();
       const updated = defaultStudents.map(def => {
-        const match = current.find(c => c.reg === def.reg);
+        const match = current.find(c => String(c.reg).trim() === String(def.reg).trim());
         return match ? { ...def, password: match.password || def.password, aim: match.aim || def.aim, viewedResult: Boolean(match.viewedResult) } : def;
       });
       await saveStudents(updated);
