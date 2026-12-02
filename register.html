@@ -53,7 +53,7 @@
 
   <div id="toast" class="toast"></div>
 
-  <script src="data.js"></script>
+  <script src="data.js?v=9"></script>
   <script>
     function showToast(msg, error = false) {
       const t = document.getElementById("toast");
@@ -73,9 +73,25 @@
       const aim = document.getElementById("reg-aim").value.trim();
       const pass = document.getElementById("reg-pass").value.trim();
 
-      // Always pull latest cloud state before modifying so no other student's registration is overwritten
-      const list = await syncFromCloud();
-      const student = list.find(s => s.reg === reg);
+      if (!pass || pass.length < 2) {
+        showToast("Please enter a valid password!", true);
+        btn.disabled = false;
+        btn.textContent = "Complete Registration";
+        return;
+      }
+
+      const localList = getStudents();
+      let list = localList;
+      try {
+        const cloudList = await syncFromCloud();
+        if (Array.isArray(cloudList) && cloudList.length > 0) {
+          list = cloudList;
+        }
+      } catch (err) {
+        console.warn("Using local list for registration:", err);
+      }
+
+      const student = list.find(s => String(s.reg).trim() === reg);
 
       if (!student) {
         showToast("Register Number not found in CSE-A class list!", true);
@@ -83,18 +99,32 @@
         btn.textContent = "Complete Registration";
         return;
       }
-      if (student.password) {
-        showToast("Already registered! Redirecting to login...", true);
-        setTimeout(() => window.location.href = "login.html", 1200);
+
+      const existingLocal = localList.find(s => String(s.reg).trim() === reg);
+      if (student.password || (existingLocal && existingLocal.password)) {
+        if (!student.password && existingLocal && existingLocal.password) {
+          student.password = existingLocal.password;
+          student.aim = existingLocal.aim || student.aim;
+          await saveStudents(list);
+        }
+        showToast("Already registered! Redirecting to login...");
+        setTimeout(() => window.location.href = `login.html?reg=${encodeURIComponent(reg)}`, 1000);
         return;
       }
 
       student.aim = aim;
       student.password = pass;
-      await saveStudents(list);
 
-      showToast(`Registration synced to Cloud for ${student.name}! Redirecting...`);
-      setTimeout(() => window.location.href = "login.html", 1200);
+      // Save locally first so login always has the password even if cloud is slow
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      const synced = await pushToCloud(list);
+
+      showToast(
+        synced
+          ? `Registration synced to Cloud for ${student.name}! Redirecting...`
+          : `Registration saved for ${student.name}! Redirecting to login...`
+      );
+      setTimeout(() => window.location.href = `login.html?reg=${encodeURIComponent(reg)}`, 1100);
     }
   </script>
 </body>
