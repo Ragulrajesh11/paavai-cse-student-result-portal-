@@ -9,7 +9,7 @@
 <body>
 
   <header>
-    <a href="index.html" class="brand">
+    <a href="./index.html" class="brand">
       <div class="brand-logo">HV</div>
       <div>
         <h1>MC23303 • Human Values & Gender Equality</h1>
@@ -17,8 +17,8 @@
       </div>
     </a>
     <div class="nav-links">
-      <a href="index.html" class="btn btn-outline">← Home</a>
-      <a href="register.html" class="btn btn-outline">New Registration</a>
+      <a href="./index.html" class="btn btn-outline">← Home</a>
+      <a href="./register.html" onclick="window.location.href='./register.html'; return false;" class="btn btn-outline" style="position:relative; z-index:10; cursor:pointer;">New Registration</a>
     </div>
   </header>
 
@@ -54,7 +54,7 @@
       </form>
 
       <p style="text-align:center; font-size:0.82rem; color:var(--muted); margin-top:1.2rem;">
-        First time here? <a href="register.html" style="color:#34d399; font-weight:600;">Register first →</a>
+        First time here? <a href="./register.html" onclick="window.location.href='./register.html'; return false;" style="color:#34d399; font-weight:600; cursor:pointer; position:relative; z-index:10;">Register first →</a>
       </p>
     </div>
 
@@ -96,7 +96,7 @@
 
   <div id="toast" class="toast"></div>
 
-  <script src="data.js"></script>
+  <script src="data.js?v=9"></script>
   <script>
     let activeCaptcha = "";
 
@@ -134,10 +134,26 @@
       }
 
       btn.disabled = true;
-      btn.textContent = "Verifying with Cloud...";
+      btn.textContent = "Verifying account...";
 
-      const list = await syncFromCloud();
-      const student = list.find(s => s.reg === reg);
+      const localList = getStudents();
+      let list = localList;
+      try {
+        const cloudList = await syncFromCloud();
+        if (Array.isArray(cloudList) && cloudList.length > 0) {
+          list = cloudList.map(cSt => {
+            const lSt = localList.find(x => String(x.reg).trim() === String(cSt.reg).trim());
+            if (!cSt.password && lSt && lSt.password) {
+              return { ...cSt, password: lSt.password, aim: lSt.aim || cSt.aim };
+            }
+            return cSt;
+          });
+        }
+      } catch (err) {
+        console.warn("Using local list for login:", err);
+      }
+
+      const student = list.find(s => String(s.reg).trim() === reg);
 
       if (!student) {
         showToast("Register Number not found in CSE-A!", true);
@@ -147,10 +163,10 @@
       }
       if (!student.password) {
         showToast("Please complete New Registration before logging in!", true);
-        setTimeout(() => window.location.href = "register.html", 1300);
+        setTimeout(() => window.location.href = "./register.html", 1300);
         return;
       }
-      if (student.password !== pass) {
+      if (String(student.password).trim() !== pass) {
         showToast("Wrong Password! Use 'Forgot / Set New Password?' if needed.", true);
         makeCaptcha();
         btn.disabled = false;
@@ -158,8 +174,9 @@
         return;
       }
 
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
       sessionStorage.setItem("logged_in_csea_reg", student.reg);
-      window.location.href = "result.html";
+      window.location.href = "./result.html";
     }
 
     async function resetStudentPassword(e) {
@@ -180,10 +197,18 @@
       }
 
       btn.disabled = true;
-      btn.textContent = "Updating Password in Cloud...";
+      btn.textContent = "Updating Password...";
 
-      const list = await syncFromCloud();
-      const student = list.find(s => s.reg === reg);
+      const localList = getStudents();
+      let list = localList;
+      try {
+        const cloudList = await syncFromCloud();
+        if (Array.isArray(cloudList) && cloudList.length > 0) {
+          list = cloudList;
+        }
+      } catch (err) {}
+
+      const student = list.find(s => String(s.reg).trim() === reg);
 
       if (!student) {
         showToast("Register Number not found in CSE-A!", true);
@@ -193,7 +218,8 @@
       }
 
       student.password = newPass;
-      await saveStudents(list);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      await pushToCloud(list);
 
       showToast(`New password updated for ${student.name}! Please login now.`);
       btn.disabled = false;
@@ -202,7 +228,14 @@
       document.getElementById("login-reg").value = reg;
     }
 
-    window.addEventListener("DOMContentLoaded", makeCaptcha);
+    window.addEventListener("DOMContentLoaded", () => {
+      makeCaptcha();
+      const params = new URLSearchParams(window.location.search);
+      const regParam = params.get("reg");
+      if (regParam) {
+        document.getElementById("login-reg").value = regParam;
+      }
+    });
   </script>
 </body>
 </html>
