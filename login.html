@@ -27,13 +27,13 @@
     <div id="login-card" class="auth-box glass-card">
       <h2 style="text-align:center; margin-bottom:0.3rem;">Student Result Login</h2>
       <p style="text-align:center; font-size:0.82rem; color:var(--muted); margin-bottom:1.5rem;">
-        Enter your Register Number, Password & Captcha to view only your result.
+        Enter your Register Number, Password & Captcha to view your result.
       </p>
 
       <form onsubmit="loginStudent(event)">
         <div class="form-group">
           <label>Register Number</label>
-          <input type="text" id="login-reg" class="form-control" placeholder="e.g. 622125104001" required />
+          <input type="text" id="login-reg" class="form-control" placeholder="Enter Register Number" required />
         </div>
         <div class="form-group">
           <label style="display:flex; justify-content:space-between;">
@@ -62,13 +62,13 @@
     <div id="forgot-card" class="auth-box glass-card" style="display:none;">
       <h2 style="text-align:center; margin-bottom:0.3rem;">Reset / Create Password</h2>
       <p style="text-align:center; font-size:0.82rem; color:var(--muted); margin-bottom:1.5rem;">
-        Verify your Register Number & Class Section to create your own personal password.
+        Verify your Register Number & Class Section to set your password.
       </p>
 
       <form onsubmit="resetStudentPassword(event)">
         <div class="form-group">
           <label>Register Number</label>
-          <input type="text" id="reset-reg" class="form-control" placeholder="e.g. 622125104001" required />
+          <input type="text" id="reset-reg" class="form-control" placeholder="Enter Register Number" required />
         </div>
         <div class="form-group">
           <label>Class & Section Verification</label>
@@ -96,12 +96,11 @@
 
   <div id="toast" class="toast"></div>
 
-  <script src="data.js?v=11"></script>
+  <script src="data.js?v=12"></script>
   <script>
-    const AUTH_BACKUP_KEY = "paavai_csea_auth_backup_v1";
     let activeCaptcha = "";
 
-    function getAuthBackup() {
+    function getLocalBackup() {
       try {
         return JSON.parse(localStorage.getItem(AUTH_BACKUP_KEY) || "{}");
       } catch (e) {
@@ -109,11 +108,11 @@
       }
     }
 
-    function saveAuthBackup(reg, aim, password) {
+    function saveLocalBackup(reg, aim, password) {
       try {
-        const backup = getAuthBackup();
-        backup[String(reg).trim()] = { aim, password };
-        localStorage.setItem(AUTH_BACKUP_KEY, JSON.stringify(backup));
+        const b = getLocalBackup();
+        b[reg] = { aim, password };
+        localStorage.setItem(AUTH_BACKUP_KEY, JSON.stringify(b));
       } catch (e) {}
     }
 
@@ -140,7 +139,7 @@
     async function loginStudent(e) {
       e.preventDefault();
       const btn = document.getElementById("login-btn");
-      const reg = document.getElementById("login-reg").value.trim();
+      const reg = document.getElementById("login-reg").value.trim().toUpperCase();
       const pass = document.getElementById("login-pass").value.trim();
       const cap = document.getElementById("captcha-input").value.trim().toUpperCase();
 
@@ -151,69 +150,64 @@
       }
 
       btn.disabled = true;
-      btn.textContent = "Verifying account...";
+      btn.textContent = "Logging in...";
 
-      const localList = getStudents();
-      const backupMap = getAuthBackup();
-      let list = localList;
-      let pushedMissingAuth = false;
+      let list = getStudents();
+      const backup = getLocalBackup();
 
       try {
         const cloudList = await syncFromCloud();
         if (Array.isArray(cloudList) && cloudList.length > 0) {
-          list = cloudList.map(cSt => {
-            const key = String(cSt.reg).trim();
-            const lSt = localList.find(x => String(x.reg).trim() === key);
-            const bSt = backupMap[key];
-            const recoveredPass = cSt.password || (lSt && lSt.password) || (bSt && bSt.password) || "";
-            const recoveredAim = cSt.aim || (lSt && lSt.aim) || (bSt && bSt.aim) || "Software Engineer";
-            if (!cSt.password && recoveredPass) {
-              pushedMissingAuth = true;
+          cloudList.forEach(c => {
+            const key = String(c.reg).trim().toUpperCase();
+            const loc = list.find(l => String(l.reg).trim().toUpperCase() === key);
+            const b = backup[key];
+            if (!c.password) {
+              c.password = (loc && loc.password) || (b && b.password) || "";
             }
-            return {
-              ...cSt,
-              password: recoveredPass,
-              aim: recoveredAim
-            };
+            if (!c.aim) {
+              c.aim = (loc && loc.aim) || (b && b.aim) || "Software Engineer";
+            }
           });
+          list.forEach(l => {
+            if (!cloudList.some(c => String(c.reg).trim().toUpperCase() === String(l.reg).trim().toUpperCase())) {
+              cloudList.unshift(l);
+            }
+          });
+          list = cloudList;
         }
-      } catch (err) {
-        console.warn("Using local list for login:", err);
-      }
+      } catch (err) {}
 
-      const student = list.find(s => String(s.reg).trim() === reg);
-      const bEntry = backupMap[reg];
-      const effectivePass = (student && student.password) || (bEntry && bEntry.password) || "";
+      const student = list.find(s => String(s.reg).trim().toUpperCase() === reg);
+      const bEntry = backup[reg];
+      const savedPass = (student && student.password) || (bEntry && bEntry.password) || "";
 
       if (!student) {
-        showToast("Register Number not found in CSE-A!", true);
+        showToast("Register Number not found! Admin-ல் Add செய்ததை உறுதி செய்யவும்.", true);
         btn.disabled = false;
         btn.textContent = "Login & View Result";
         return;
       }
 
-      if (!effectivePass) {
-        showToast("Please complete New Registration before logging in!", true);
-        setTimeout(() => { window.location.href = `./register.html?reg=${encodeURIComponent(reg)}`; }, 1300);
+      if (!savedPass) {
+        showToast("முதலில் New Registration முடிக்கவும்!", true);
+        setTimeout(() => {
+          window.location.href = `./register.html?reg=${encodeURIComponent(reg)}`;
+        }, 1000);
         return;
       }
 
-      if (String(effectivePass).trim() !== pass) {
-        showToast("Wrong Password! Use 'Forgot / Set New Password?' if needed.", true);
+      if (String(savedPass).trim() !== pass) {
+        showToast("Password தவறாக உள்ளது!", true);
         makeCaptcha();
         btn.disabled = false;
         btn.textContent = "Login & View Result";
         return;
       }
 
-      student.password = effectivePass;
-      if (bEntry && bEntry.aim && !student.aim) student.aim = bEntry.aim;
-      saveAuthBackup(reg, student.aim || "Software Engineer", effectivePass);
+      student.password = savedPass;
+      saveLocalBackup(reg, student.aim || "Software Engineer", savedPass);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-      if (pushedMissingAuth) {
-        pushToCloud(list).catch(() => {});
-      }
-
       sessionStorage.setItem("logged_in_csea_reg", student.reg);
       window.location.href = "./result.html";
     }
@@ -221,7 +215,7 @@
     async function resetStudentPassword(e) {
       e.preventDefault();
       const btn = document.getElementById("reset-btn");
-      const reg = document.getElementById("reset-reg").value.trim();
+      const reg = document.getElementById("reset-reg").value.trim().toUpperCase();
       const sec = document.getElementById("reset-sec").value;
       const newPass = document.getElementById("reset-new-pass").value.trim();
       const confirmPass = document.getElementById("reset-confirm-pass").value.trim();
@@ -236,32 +230,35 @@
       }
 
       btn.disabled = true;
-      btn.textContent = "Updating Password...";
+      btn.textContent = "Updating...";
 
-      const localList = getStudents();
-      let list = localList;
+      let list = getStudents();
       try {
         const cloudList = await syncFromCloud();
         if (Array.isArray(cloudList) && cloudList.length > 0) {
+          list.forEach(l => {
+            if (!cloudList.some(c => String(c.reg).trim().toUpperCase() === String(l.reg).trim().toUpperCase())) {
+              cloudList.unshift(l);
+            }
+          });
           list = cloudList;
         }
       } catch (err) {}
 
-      const student = list.find(s => String(s.reg).trim() === reg);
-
+      const student = list.find(s => String(s.reg).trim().toUpperCase() === reg);
       if (!student) {
-        showToast("Register Number not found in CSE-A!", true);
+        showToast("Register Number not found!", true);
         btn.disabled = false;
         btn.textContent = "Update Password & Save";
         return;
       }
 
       student.password = newPass;
-      saveAuthBackup(reg, student.aim || "Software Engineer", newPass);
+      saveLocalBackup(reg, student.aim || "Software Engineer", newPass);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-      await pushToCloud(list);
+      pushToCloud(list).catch(() => {});
 
-      showToast(`New password updated for ${student.name}! Please login now.`);
+      showToast(`Password updated for ${student.name}! Now Login.`);
       btn.disabled = false;
       btn.textContent = "Update Password & Save";
       toggleForgot(false);
