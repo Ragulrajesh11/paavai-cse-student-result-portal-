@@ -122,11 +122,21 @@
       z-index: 2;
     }
 
-    .badge-pass, .badge-fail {
+    .badge-pass, .badge-fail, .badge-ra {
       white-space: nowrap;
       display: inline-flex;
       align-items: center;
       gap: 4px;
+    }
+
+    .badge-ra {
+      padding: 0.22rem 0.65rem;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      background: rgba(245, 158, 11, 0.18);
+      color: #fcd34d;
+      border: 1px solid rgba(245, 158, 11, 0.45);
     }
 
     .status-reveal {
@@ -171,7 +181,9 @@
     }
 
     @media print {
-      body.print-cert-only #result-wrapper { display: none !important; }
+      body.print-cert-only #result-wrapper,
+      body.print-cert-only header,
+      body.print-cert-only .no-print { display: none !important; }
       body.print-cert-only #certificate-card {
         display: block !important;
         background: #fff !important;
@@ -339,14 +351,33 @@
           <span style="color:#a5b4fc;">TRA-CSE</span>
         </div>
       </div>
-      <div class="no-print" style="margin-top:1.4rem;">
+      <div class="no-print" style="margin-top:1.4rem; display:flex; gap:0.7rem; justify-content:center; flex-wrap:wrap;">
+        <button class="btn btn-emerald" onclick="downloadCertificateImage()">⬇️ Download Certificate (PNG)</button>
         <button class="btn btn-primary" onclick="printCertificate()">🖨️ Print / Save Certificate PDF</button>
       </div>
     </div>
   </main>
 
-  <script src="data.js?v=6"></script>
+  <div id="toast" class="toast"></div>
+
+  <script src="data.js?v=10"></script>
   <script>
+    let currentCertData = {
+      name: "STUDENT NAME",
+      reg: "622125104XXX",
+      score: "0 / 100",
+      badge: "Course Achiever"
+    };
+
+    function showToast(msg, error = false) {
+      const t = document.getElementById("toast");
+      if (!t) return;
+      t.textContent = msg;
+      t.style.borderLeftColor = error ? "var(--danger)" : "var(--emerald)";
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 3200);
+    }
+
     function logout() {
       sessionStorage.removeItem("logged_in_csea_reg");
       window.location.href = "login.html";
@@ -367,9 +398,141 @@
     }
 
     function printCertificate() {
+      const cert = document.getElementById("certificate-card");
+      if (cert) cert.style.display = "block";
       document.body.classList.add("print-cert-only");
+      window.onafterprint = function () {
+        document.body.classList.remove("print-cert-only");
+        window.onafterprint = null;
+      };
       window.print();
-      document.body.classList.remove("print-cert-only");
+      setTimeout(() => {
+        document.body.classList.remove("print-cert-only");
+      }, 1500);
+    }
+
+    function downloadCertificateImage() {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1400;
+      canvas.height = 920;
+      const ctx = canvas.getContext("2d");
+
+      // Background gradient
+      const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+      grad.addColorStop(0, "#0f172a");
+      grad.addColorStop(0.5, "#1e1b4b");
+      grad.addColorStop(1, "#0f172a");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Gold double border
+      ctx.strokeStyle = "#fbbf24";
+      ctx.lineWidth = 8;
+      ctx.strokeRect(36, 36, canvas.width - 72, canvas.height - 72);
+
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.45)";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(52, 52, canvas.width - 104, canvas.height - 104);
+
+      ctx.textAlign = "center";
+
+      // College header
+      ctx.fillStyle = "#a5b4fc";
+      ctx.font = "bold 24px Arial, sans-serif";
+      ctx.fillText("PAAVAI ENGINEERING COLLEGE (AUTONOMOUS), NAMAKKAL", canvas.width / 2, 130);
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "bold 18px Arial, sans-serif";
+      ctx.fillText("DEPARTMENT OF COMPUTER SCIENCE AND ENGINEERING • SECTION: CSE - A", canvas.width / 2, 168);
+
+      // Title
+      ctx.fillStyle = "#fbbf24";
+      ctx.font = "bold 46px Georgia, serif";
+      ctx.fillText("CERTIFICATE OF HONORS", canvas.width / 2, 245);
+
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "22px Arial, sans-serif";
+      ctx.fillText("This certificate is proudly awarded to", canvas.width / 2, 305);
+
+      // Student Name
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 54px Georgia, serif";
+      ctx.fillText(currentCertData.name, canvas.width / 2, 385);
+
+      // Underline & Register No
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.6)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(340, 412);
+      ctx.lineTo(1060, 412);
+      ctx.stroke();
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "bold 22px monospace";
+      ctx.fillText(`Register No: ${currentCertData.reg}`, canvas.width / 2, 452);
+
+      // Description
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "23px Arial, sans-serif";
+      ctx.fillText(
+        "for commendable performance in CIA-I & CIA-II for",
+        canvas.width / 2,
+        520
+      );
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 26px Arial, sans-serif";
+      ctx.fillText(
+        "MC23303 – Human Values and Gender Equality",
+        canvas.width / 2,
+        562
+      );
+
+      ctx.fillStyle = "#fde68a";
+      ctx.font = "bold 25px Arial, sans-serif";
+      ctx.fillText(
+        `Combined Score: ${currentCertData.score}`,
+        canvas.width / 2,
+        610
+      );
+
+      // Divider
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(110, 695);
+      ctx.lineTo(1290, 695);
+      ctx.stroke();
+
+      // Footer Left: Badge
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "18px Arial, sans-serif";
+      ctx.fillText("Badge Earned:", 120, 745);
+
+      ctx.fillStyle = "#fbbf24";
+      ctx.font = "bold 24px Arial, sans-serif";
+      ctx.fillText(currentCertData.badge.replace(/^[^\s]+\s/, ""), 120, 780);
+
+      // Footer Right: Faculty
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 24px Arial, sans-serif";
+      ctx.fillText("Mr.M.Ragul", canvas.width - 120, 750);
+
+      ctx.fillStyle = "#a5b4fc";
+      ctx.font = "bold 20px Arial, sans-serif";
+      ctx.fillText("TRA-CSE", canvas.width - 120, 782);
+
+      const link = document.createElement("a");
+      const safeName = currentCertData.name.replace(/[^a-zA-Z0-9_-]/g, "_");
+      link.download = `${safeName}_${currentCertData.reg}_HVGE_Certificate.png`;
+      link.href = canvas.toDataURL("image/png");
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      showToast("Certificate PNG downloaded successfully!");
     }
 
     function animateGauge(numEl, ringEl, target, maxVal, duration = 2100, isAbsent = false) {
@@ -410,13 +573,13 @@
       }
 
       let list = getStudents();
-      let student = list.find(s => s.reg === reg);
+      let student = list.find(s => String(s.reg).trim() === String(reg).trim());
 
       try {
         const cloudList = await syncFromCloud();
         if (Array.isArray(cloudList) && cloudList.length > 0) {
           list = cloudList;
-          student = list.find(s => s.reg === reg) || student;
+          student = list.find(s => String(s.reg).trim() === String(reg).trim()) || student;
         }
       } catch (e) {}
 
@@ -428,12 +591,13 @@
       const rawC1 = student.cia1 !== undefined ? student.cia1 : (student.hvge !== undefined ? student.hvge : 0);
       const rawC2 = student.cia2 !== undefined ? student.cia2 : 0;
 
-      const isC1Absent = String(rawC1).toUpperCase() === "AB";
-      const isC2Absent = String(rawC2).toUpperCase() === "AB";
+      const isC1Absent = String(rawC1).trim().toUpperCase() === "AB";
+      const isC2Absent = String(rawC2).trim().toUpperCase() === "AB";
+      const hasAnyAbsent = isC1Absent || isC2Absent;
       const c1Num = isC1Absent ? 0 : (Number(rawC1) || 0);
       const c2Num = isC2Absent ? 0 : (Number(rawC2) || 0);
       const total = c1Num + c2Num;
-      const isOverallPass = total >= 50;
+      const isOverallPass = !hasAnyAbsent && total >= 50;
 
       document.getElementById("r-name").textContent = student.name;
       document.getElementById("r-reg").textContent = student.reg;
@@ -445,20 +609,20 @@
       const totalRing = document.getElementById("ring-total");
       const totalNumEl = document.getElementById("anim-total");
       if (!isOverallPass) {
-        totalRing.style.stroke = "#ef4444";
-        totalNumEl.style.color = "#f87171";
+        totalRing.style.stroke = hasAnyAbsent ? "#f59e0b" : "#ef4444";
+        totalNumEl.style.color = hasAnyAbsent ? "#fcd34d" : "#f87171";
       }
       animateGauge(totalNumEl, totalRing, total, 100, 2400, false);
 
       document.getElementById("t-cia1").textContent = isC1Absent ? "AB (Absent)" : `${c1Num} / 50`;
       document.getElementById("s-cia1").innerHTML = isC1Absent
-        ? `<span class="badge-fail">ABSENT</span>`
-        : (c1Num >= 25 ? `<span class="badge-pass">PASS</span>` : `<span class="badge-fail">LOW (&lt;25)</span>`);
+        ? `<span class="badge-ra">ABSENT (RA)</span>`
+        : (c1Num >= 25 ? `<span class="badge-pass">PASS</span>` : `<span class="badge-ra">LOW (&lt;25)</span>`);
 
       document.getElementById("t-cia2").textContent = isC2Absent ? "AB (Absent)" : `${c2Num} / 50`;
       document.getElementById("s-cia2").innerHTML = isC2Absent
-        ? `<span class="badge-fail">ABSENT</span>`
-        : (c2Num >= 25 ? `<span class="badge-pass">PASS</span>` : `<span class="badge-fail">LOW (&lt;25)</span>`);
+        ? `<span class="badge-ra">ABSENT (RA)</span>`
+        : (c2Num >= 25 ? `<span class="badge-pass">PASS</span>` : `<span class="badge-ra">LOW (&lt;25)</span>`);
 
       document.getElementById("t-total").textContent = `${total} / 100`;
 
@@ -466,7 +630,7 @@
         const statusEl = document.getElementById("r-status");
         statusEl.innerHTML = isOverallPass
           ? `<span class="badge-pass">🎉 PASS</span>`
-          : `<span class="badge-fail">RE-APPEAR</span>`;
+          : `<span class="badge-ra">RE-APPEAR</span>`;
         statusEl.classList.add("visible");
 
         if (isOverallPass && typeof confetti === "function") {
@@ -474,13 +638,20 @@
         }
       }, 2100);
 
-      // Unlock Honors Certificate for ALL Passed Students (>= 50/100)
+      // Unlock Honors Certificate for Passed Students (>= 50/100 and no Absent)
       if (isOverallPass) {
         const badgeTitle = total >= 75
           ? "👑 Ethics Champion (Distinction)"
           : total >= 60
           ? "🌟 Equality Star (First Class)"
           : "🏅 Course Achiever";
+
+        currentCertData = {
+          name: student.name,
+          reg: student.reg,
+          score: `${total} / 100`,
+          badge: badgeTitle
+        };
 
         document.getElementById("badge-label").textContent = badgeTitle;
         document.getElementById("topper-banner").style.display = "block";
