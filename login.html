@@ -18,7 +18,7 @@
     </a>
     <div class="nav-links">
       <a href="./index.html" class="btn btn-outline">← Home</a>
-      <a href="./register.html" onclick="window.location.href='./register.html'; return false;" class="btn btn-outline" style="position:relative; z-index:10; cursor:pointer;">New Registration</a>
+      <a href="./register.html" class="btn btn-outline">New Registration</a>
     </div>
   </header>
 
@@ -54,7 +54,7 @@
       </form>
 
       <p style="text-align:center; font-size:0.82rem; color:var(--muted); margin-top:1.2rem;">
-        First time here? <a href="./register.html" onclick="window.location.href='./register.html'; return false;" style="color:#34d399; font-weight:600; cursor:pointer; position:relative; z-index:10;">Register first →</a>
+        First time here? <a href="./register.html" style="color:#34d399; font-weight:600;">Register first →</a>
       </p>
     </div>
 
@@ -96,9 +96,26 @@
 
   <div id="toast" class="toast"></div>
 
-  <script src="data.js?v=9"></script>
+  <script src="data.js?v=11"></script>
   <script>
+    const AUTH_BACKUP_KEY = "paavai_csea_auth_backup_v1";
     let activeCaptcha = "";
+
+    function getAuthBackup() {
+      try {
+        return JSON.parse(localStorage.getItem(AUTH_BACKUP_KEY) || "{}");
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function saveAuthBackup(reg, aim, password) {
+      try {
+        const backup = getAuthBackup();
+        backup[String(reg).trim()] = { aim, password };
+        localStorage.setItem(AUTH_BACKUP_KEY, JSON.stringify(backup));
+      } catch (e) {}
+    }
 
     function toggleForgot(showForgot) {
       document.getElementById("login-card").style.display = showForgot ? "none" : "block";
@@ -137,16 +154,27 @@
       btn.textContent = "Verifying account...";
 
       const localList = getStudents();
+      const backupMap = getAuthBackup();
       let list = localList;
+      let pushedMissingAuth = false;
+
       try {
         const cloudList = await syncFromCloud();
         if (Array.isArray(cloudList) && cloudList.length > 0) {
           list = cloudList.map(cSt => {
-            const lSt = localList.find(x => String(x.reg).trim() === String(cSt.reg).trim());
-            if (!cSt.password && lSt && lSt.password) {
-              return { ...cSt, password: lSt.password, aim: lSt.aim || cSt.aim };
+            const key = String(cSt.reg).trim();
+            const lSt = localList.find(x => String(x.reg).trim() === key);
+            const bSt = backupMap[key];
+            const recoveredPass = cSt.password || (lSt && lSt.password) || (bSt && bSt.password) || "";
+            const recoveredAim = cSt.aim || (lSt && lSt.aim) || (bSt && bSt.aim) || "Software Engineer";
+            if (!cSt.password && recoveredPass) {
+              pushedMissingAuth = true;
             }
-            return cSt;
+            return {
+              ...cSt,
+              password: recoveredPass,
+              aim: recoveredAim
+            };
           });
         }
       } catch (err) {
@@ -154,6 +182,8 @@
       }
 
       const student = list.find(s => String(s.reg).trim() === reg);
+      const bEntry = backupMap[reg];
+      const effectivePass = (student && student.password) || (bEntry && bEntry.password) || "";
 
       if (!student) {
         showToast("Register Number not found in CSE-A!", true);
@@ -161,12 +191,14 @@
         btn.textContent = "Login & View Result";
         return;
       }
-      if (!student.password) {
+
+      if (!effectivePass) {
         showToast("Please complete New Registration before logging in!", true);
-        setTimeout(() => window.location.href = "./register.html", 1300);
+        setTimeout(() => { window.location.href = `./register.html?reg=${encodeURIComponent(reg)}`; }, 1300);
         return;
       }
-      if (String(student.password).trim() !== pass) {
+
+      if (String(effectivePass).trim() !== pass) {
         showToast("Wrong Password! Use 'Forgot / Set New Password?' if needed.", true);
         makeCaptcha();
         btn.disabled = false;
@@ -174,7 +206,14 @@
         return;
       }
 
+      student.password = effectivePass;
+      if (bEntry && bEntry.aim && !student.aim) student.aim = bEntry.aim;
+      saveAuthBackup(reg, student.aim || "Software Engineer", effectivePass);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      if (pushedMissingAuth) {
+        pushToCloud(list).catch(() => {});
+      }
+
       sessionStorage.setItem("logged_in_csea_reg", student.reg);
       window.location.href = "./result.html";
     }
@@ -218,6 +257,7 @@
       }
 
       student.password = newPass;
+      saveAuthBackup(reg, student.aim || "Software Engineer", newPass);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
       await pushToCloud(list);
 
