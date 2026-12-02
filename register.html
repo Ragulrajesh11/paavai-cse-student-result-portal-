@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Student Registration | MC23303 HVGE</title>
+  <title>Student Login | MC23303 HVGE</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -18,35 +18,78 @@
     </a>
     <div class="nav-links">
       <a href="index.html" class="btn btn-outline">← Home</a>
-      <a href="login.html" class="btn btn-primary">Student Login</a>
+      <a href="register.html" class="btn btn-outline">New Registration</a>
     </div>
   </header>
 
   <main class="container">
-    <div class="auth-box glass-card">
-      <h2 style="text-align:center; margin-bottom:0.3rem;">Student Registration</h2>
+    <!-- LOGIN CARD -->
+    <div id="login-card" class="auth-box glass-card">
+      <h2 style="text-align:center; margin-bottom:0.3rem;">Student Result Login</h2>
       <p style="text-align:center; font-size:0.82rem; color:var(--muted); margin-bottom:1.5rem;">
-        Register using your CSE-A Register Number (e.g. 622125104006) to sync your account across all devices.
+        Enter your Register Number, Password & Captcha to view only your result.
       </p>
 
-      <form onsubmit="registerStudent(event)">
+      <form onsubmit="loginStudent(event)">
         <div class="form-group">
           <label>Register Number</label>
-          <input type="text" id="reg-no" class="form-control" placeholder="622125104006" required />
+          <input type="text" id="login-reg" class="form-control" placeholder="e.g. 622125104001" required />
         </div>
         <div class="form-group">
-          <label>Your Career Aim / Goal</label>
-          <input type="text" id="reg-aim" class="form-control" placeholder="e.g. AI Developer / Full Stack Engineer" required />
+          <label style="display:flex; justify-content:space-between;">
+            <span>Password</span>
+            <a href="javascript:void(0)" onclick="toggleForgot(true)" style="color:#38bdf8; text-decoration:none; font-weight:600;">Forgot / Set New Password?</a>
+          </label>
+          <input type="password" id="login-pass" class="form-control" placeholder="Enter password" required />
         </div>
         <div class="form-group">
-          <label>Create Password</label>
-          <input type="password" id="reg-pass" class="form-control" placeholder="Create your password" required />
+          <label>Captcha Verification</label>
+          <div class="captcha-row">
+            <div id="captcha-box" class="captcha-code">A7K9P</div>
+            <button type="button" class="btn btn-outline" onclick="makeCaptcha()">↻</button>
+            <input type="text" id="captcha-input" class="form-control" placeholder="Enter code" required />
+          </div>
         </div>
-        <button type="submit" id="reg-btn" class="btn btn-emerald" style="width:100%;">Complete Registration</button>
+        <button type="submit" id="login-btn" class="btn btn-primary" style="width:100%;">Login & View Result</button>
       </form>
 
       <p style="text-align:center; font-size:0.82rem; color:var(--muted); margin-top:1.2rem;">
-        Already registered? <a href="login.html" style="color:#a5b4fc; font-weight:600;">Login here →</a>
+        First time here? <a href="register.html" style="color:#34d399; font-weight:600;">Register first →</a>
+      </p>
+    </div>
+
+    <!-- FORGOT / RESET PASSWORD CARD -->
+    <div id="forgot-card" class="auth-box glass-card" style="display:none;">
+      <h2 style="text-align:center; margin-bottom:0.3rem;">Reset / Create Password</h2>
+      <p style="text-align:center; font-size:0.82rem; color:var(--muted); margin-bottom:1.5rem;">
+        Verify your Register Number & Class Section to create your own personal password.
+      </p>
+
+      <form onsubmit="resetStudentPassword(event)">
+        <div class="form-group">
+          <label>Register Number</label>
+          <input type="text" id="reset-reg" class="form-control" placeholder="e.g. 622125104001" required />
+        </div>
+        <div class="form-group">
+          <label>Class & Section Verification</label>
+          <select id="reset-sec" class="form-control" required>
+            <option value="">-- Select Your Section --</option>
+            <option value="CSE-A">II Year CSE - A</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>New Personal Password</label>
+          <input type="password" id="reset-new-pass" class="form-control" placeholder="Enter your new password" required />
+        </div>
+        <div class="form-group">
+          <label>Confirm New Password</label>
+          <input type="password" id="reset-confirm-pass" class="form-control" placeholder="Re-enter new password" required />
+        </div>
+        <button type="submit" id="reset-btn" class="btn btn-emerald" style="width:100%;">Update Password & Save</button>
+      </form>
+
+      <p style="text-align:center; font-size:0.82rem; color:var(--muted); margin-top:1.2rem;">
+        <a href="javascript:void(0)" onclick="toggleForgot(false)" style="color:#a5b4fc; font-weight:600;">← Back to Student Login</a>
       </p>
     </div>
   </main>
@@ -55,6 +98,20 @@
 
   <script src="data.js?v=9"></script>
   <script>
+    let activeCaptcha = "";
+
+    function toggleForgot(showForgot) {
+      document.getElementById("login-card").style.display = showForgot ? "none" : "block";
+      document.getElementById("forgot-card").style.display = showForgot ? "block" : "none";
+      if (!showForgot) makeCaptcha();
+    }
+
+    function makeCaptcha() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      activeCaptcha = Array.from({ length: 5 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+      document.getElementById("captcha-box").textContent = activeCaptcha;
+    }
+
     function showToast(msg, error = false) {
       const t = document.getElementById("toast");
       t.textContent = msg;
@@ -63,22 +120,85 @@
       setTimeout(() => t.classList.remove("show"), 3200);
     }
 
-    async function registerStudent(e) {
+    async function loginStudent(e) {
       e.preventDefault();
-      const btn = document.getElementById("reg-btn");
-      btn.disabled = true;
-      btn.textContent = "Syncing with Cloud...";
+      const btn = document.getElementById("login-btn");
+      const reg = document.getElementById("login-reg").value.trim();
+      const pass = document.getElementById("login-pass").value.trim();
+      const cap = document.getElementById("captcha-input").value.trim().toUpperCase();
 
-      const reg = document.getElementById("reg-no").value.trim();
-      const aim = document.getElementById("reg-aim").value.trim();
-      const pass = document.getElementById("reg-pass").value.trim();
-
-      if (!pass || pass.length < 2) {
-        showToast("Please enter a valid password!", true);
-        btn.disabled = false;
-        btn.textContent = "Complete Registration";
+      if (cap !== activeCaptcha) {
+        showToast("Incorrect Captcha! Please try again.", true);
+        makeCaptcha();
         return;
       }
+
+      btn.disabled = true;
+      btn.textContent = "Verifying account...";
+
+      const localList = getStudents();
+      let list = localList;
+      try {
+        const cloudList = await syncFromCloud();
+        if (Array.isArray(cloudList) && cloudList.length > 0) {
+          // Preserve any password already set locally if cloud still has empty password
+          list = cloudList.map(cSt => {
+            const lSt = localList.find(x => String(x.reg).trim() === String(cSt.reg).trim());
+            if (!cSt.password && lSt && lSt.password) {
+              return { ...cSt, password: lSt.password, aim: lSt.aim || cSt.aim };
+            }
+            return cSt;
+          });
+        }
+      } catch (err) {
+        console.warn("Using local list for login:", err);
+      }
+
+      const student = list.find(s => String(s.reg).trim() === reg);
+
+      if (!student) {
+        showToast("Register Number not found in CSE-A!", true);
+        btn.disabled = false;
+        btn.textContent = "Login & View Result";
+        return;
+      }
+      if (!student.password) {
+        showToast("Please complete New Registration before logging in!", true);
+        setTimeout(() => window.location.href = "register.html", 1300);
+        return;
+      }
+      if (String(student.password).trim() !== pass) {
+        showToast("Wrong Password! Use 'Forgot / Set New Password?' if needed.", true);
+        makeCaptcha();
+        btn.disabled = false;
+        btn.textContent = "Login & View Result";
+        return;
+      }
+
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      sessionStorage.setItem("logged_in_csea_reg", student.reg);
+      window.location.href = "result.html";
+    }
+
+    async function resetStudentPassword(e) {
+      e.preventDefault();
+      const btn = document.getElementById("reset-btn");
+      const reg = document.getElementById("reset-reg").value.trim();
+      const sec = document.getElementById("reset-sec").value;
+      const newPass = document.getElementById("reset-new-pass").value.trim();
+      const confirmPass = document.getElementById("reset-confirm-pass").value.trim();
+
+      if (sec !== "CSE-A") {
+        showToast("Invalid Class Section!", true);
+        return;
+      }
+      if (newPass !== confirmPass) {
+        showToast("Passwords do not match!", true);
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Updating Password...";
 
       const localList = getStudents();
       let list = localList;
@@ -87,45 +207,36 @@
         if (Array.isArray(cloudList) && cloudList.length > 0) {
           list = cloudList;
         }
-      } catch (err) {
-        console.warn("Using local list for registration:", err);
-      }
+      } catch (err) {}
 
       const student = list.find(s => String(s.reg).trim() === reg);
 
       if (!student) {
-        showToast("Register Number not found in CSE-A class list!", true);
+        showToast("Register Number not found in CSE-A!", true);
         btn.disabled = false;
-        btn.textContent = "Complete Registration";
+        btn.textContent = "Update Password & Save";
         return;
       }
 
-      const existingLocal = localList.find(s => String(s.reg).trim() === reg);
-      if (student.password || (existingLocal && existingLocal.password)) {
-        if (!student.password && existingLocal && existingLocal.password) {
-          student.password = existingLocal.password;
-          student.aim = existingLocal.aim || student.aim;
-          await saveStudents(list);
-        }
-        showToast("Already registered! Redirecting to login...");
-        setTimeout(() => window.location.href = `login.html?reg=${encodeURIComponent(reg)}`, 1000);
-        return;
-      }
-
-      student.aim = aim;
-      student.password = pass;
-
-      // Save locally first so login always has the password even if cloud is slow
+      student.password = newPass;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-      const synced = await pushToCloud(list);
+      await pushToCloud(list);
 
-      showToast(
-        synced
-          ? `Registration synced to Cloud for ${student.name}! Redirecting...`
-          : `Registration saved for ${student.name}! Redirecting to login...`
-      );
-      setTimeout(() => window.location.href = `login.html?reg=${encodeURIComponent(reg)}`, 1100);
+      showToast(`New password updated for ${student.name}! Please login now.`);
+      btn.disabled = false;
+      btn.textContent = "Update Password & Save";
+      toggleForgot(false);
+      document.getElementById("login-reg").value = reg;
     }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      makeCaptcha();
+      const params = new URLSearchParams(window.location.search);
+      const regParam = params.get("reg");
+      if (regParam) {
+        document.getElementById("login-reg").value = regParam;
+      }
+    });
   </script>
 </body>
 </html>
