@@ -21,7 +21,6 @@ const CLOUD_CONFIG = {
   apiKey: "$2a$10$h4UuwEB1FLH0HFDvEO5LI.HQ0eBs82I44TkGXU66XzipMIT.UoN9G"
 };
 
-// All 62 students have password: "" so every student can register fresh
 const defaultStudents = [
   { sno: 1,  reg: "622125104001", name: "AATHESWARAN A",      aim: "Software Engineer", cia1: 32, cia2: 38,   password: "", viewedResult: false },
   { sno: 2,  reg: "622125104002", name: "ABINAYA B",          aim: "Software Engineer", cia1: 21, cia2: 29,   password: "", viewedResult: false },
@@ -62,7 +61,7 @@ const defaultStudents = [
   { sno: 37, reg: "622125104040", name: "DEVAMURUGA S",       aim: "Software Engineer", cia1: 25, cia2: 25,   password: "", viewedResult: false },
   { sno: 38, reg: "622125104041", name: "DHAKSHANAMURTHY S",  aim: "Software Engineer", cia1: 26, cia2: 26,   password: "", viewedResult: false },
   { sno: 39, reg: "622125104042", name: "DHAKSHINESH G",      aim: "Software Engineer", cia1: 25, cia2: 25,   password: "", viewedResult: false },
-  { sno: 40, reg: "622125104043", name: "DHANUSH S",          aim: "Software Engineer", cia1: 31, cia2: 24,   password: "", viewedResult: false },
+  { sno: 40, reg: "622125104043", name: "DHANUSH S",          aim: "Software Engineer", cia1: 21, cia2: 21,   password: "", viewedResult: false },
   { sno: 41, reg: "622125104044", name: "DHANUSH V",          aim: "Software Engineer", cia1: 25, cia2: 25,   password: "", viewedResult: false },
   { sno: 42, reg: "622125104045", name: "DHANYA V",           aim: "Software Engineer", cia1: 36, cia2: 38,   password: "", viewedResult: false },
   { sno: 43, reg: "622125104046", name: "DHARANI M",          aim: "Software Engineer", cia1: 25, cia2: 27,   password: "", viewedResult: false },
@@ -87,7 +86,8 @@ const defaultStudents = [
   { sno: 62, reg: "622125104356", name: "SONIYA DEVI V",      aim: "Software Engineer", cia1: 29, cia2: 35,   password: "", viewedResult: false }
 ];
 
-const STORAGE_KEY = "paavai_csea_hvge_clean_prod_v3";
+const STORAGE_KEY = "paavai_csea_hvge_final_v12";
+const AUTH_BACKUP_KEY = "paavai_csea_auth_backup_v1";
 
 function getNumericMark(val) {
   if (val === "AB" || val === "ab" || val === null || val === undefined || val === "") return 0;
@@ -102,13 +102,14 @@ function getCombinedTotal(student) {
 }
 
 function normalizeStudent(st) {
-  const base = defaultStudents.find(d => d.reg === st.reg);
+  const base = defaultStudents.find(d => String(d.reg).trim() === String(st.reg).trim());
   const cia1 = st.cia1 !== undefined ? st.cia1 : (st.hvge !== undefined ? st.hvge : (base ? base.cia1 : 0));
   const cia2 = st.cia2 !== undefined ? st.cia2 : (base ? base.cia2 : 0);
-  // Strip out any leftover "1234" dummy password
   const cleanPass = st.password === "1234" ? "" : (st.password || "");
   return {
     ...st,
+    reg: String(st.reg).trim(),
+    name: String(st.name || (base ? base.name : "")).trim().toUpperCase(),
     cia1,
     cia2,
     password: cleanPass,
@@ -140,6 +141,9 @@ async function saveStudents(list) {
 async function syncFromCloud() {
   if (!CLOUD_CONFIG.enabled) return getStudents();
   try {
+    const localList = getStudents();
+    const backupMap = JSON.parse(localStorage.getItem(AUTH_BACKUP_KEY) || "{}");
+
     const res = await fetch(`https://api.jsonbin.io/v3/b/${CLOUD_CONFIG.binId}/latest`, {
       method: "GET",
       headers: {
@@ -150,36 +154,52 @@ async function syncFromCloud() {
     const record = await res.json();
 
     if (Array.isArray(record) && record.length > 0 && record[0].init === true) {
-      const initialList = getStudents();
-      await pushToCloud(initialList);
-      return initialList;
+      await pushToCloud(localList);
+      return localList;
     }
 
     if (Array.isArray(record) && record.length > 0 && record[0].reg) {
-      let hadDummy = false;
-      const merged = defaultStudents.map(def => {
-        const cloudMatch = record.find(r => r.reg === def.reg);
-        if (!cloudMatch) return def;
-        if (cloudMatch.password === "1234") hadDummy = true;
-        return normalizeStudent({
-          ...def,
-          aim: cloudMatch.aim || def.aim,
-          password: cloudMatch.password,
-          cia1: cloudMatch.cia1 !== undefined ? cloudMatch.cia1 : def.cia1,
-          cia2: cloudMatch.cia2 !== undefined ? cloudMatch.cia2 : def.cia2,
-          viewedResult: Boolean(cloudMatch.viewedResult)
-        });
+      const merged = [];
+      const seenRegs = new Set();
+
+      // 1. Preserve cloud order & custom added students first
+      record.forEach(cItem => {
+        const regKey = String(cItem.reg).trim();
+        if (!regKey || seenRegs.has(regKey)) return;
+        seenRegs.add(regKey);
+
+        const lMatch = localList.find(l => String(l.reg).trim() === regKey);
+        const bMatch = backupMap[regKey];
+        const recoveredPass = cItem.password || (lMatch && lMatch.password) || (bMatch && bMatch.password) || "";
+        const recoveredAim = cItem.aim || (lMatch && lMatch.aim) || (bMatch && bMatch.aim) || "Software Engineer";
+
+        merged.push(normalizeStudent({
+          ...cItem,
+          reg: regKey,
+          aim: recoveredAim,
+          password: recoveredPass,
+          viewedResult: Boolean(cItem.viewedResult || (lMatch && lMatch.viewedResult))
+        }));
       });
 
-      record.forEach(r => {
-        if (!merged.some(m => m.reg === r.reg)) merged.push(normalizeStudent(r));
+      // 2. Add any missing default students or newly added local students
+      localList.forEach(lItem => {
+        const regKey = String(lItem.reg).trim();
+        if (!seenRegs.has(regKey)) {
+          seenRegs.add(regKey);
+          merged.push(normalizeStudent(lItem));
+        }
+      });
+
+      defaultStudents.forEach(def => {
+        const regKey = String(def.reg).trim();
+        if (!seenRegs.has(regKey)) {
+          seenRegs.add(regKey);
+          merged.push(normalizeStudent(def));
+        }
       });
 
       localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
-      // Automatically clean dummy "1234" passwords from Cloud if found
-      if (hadDummy || record[0].cia2 === undefined) {
-        await pushToCloud(merged);
-      }
       return merged;
     }
   } catch (err) {
