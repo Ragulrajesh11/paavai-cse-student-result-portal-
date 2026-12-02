@@ -26,13 +26,13 @@
     <div class="auth-box glass-card">
       <h2 style="text-align:center; margin-bottom:0.3rem;">Student Registration</h2>
       <p style="text-align:center; font-size:0.82rem; color:var(--muted); margin-bottom:1.5rem;">
-        Register using your CSE-A Register Number (e.g. 622125104006) to sync your account across all devices.
+        Register using your CSE-A Register Number to create your password and view your result.
       </p>
 
       <form onsubmit="registerStudent(event)">
         <div class="form-group">
           <label>Register Number</label>
-          <input type="text" id="reg-no" class="form-control" placeholder="622125104006" required />
+          <input type="text" id="reg-no" class="form-control" placeholder="Enter Register Number" required />
         </div>
         <div class="form-group">
           <label>Your Career Aim / Goal</label>
@@ -53,18 +53,8 @@
 
   <div id="toast" class="toast"></div>
 
-  <script src="data.js?v=11"></script>
+  <script src="data.js?v=12"></script>
   <script>
-    const AUTH_BACKUP_KEY = "paavai_csea_auth_backup_v1";
-
-    function saveAuthBackup(reg, aim, password) {
-      try {
-        const backup = JSON.parse(localStorage.getItem(AUTH_BACKUP_KEY) || "{}");
-        backup[String(reg).trim()] = { aim, password };
-        localStorage.setItem(AUTH_BACKUP_KEY, JSON.stringify(backup));
-      } catch (e) {}
-    }
-
     function showToast(msg, error = false) {
       const t = document.getElementById("toast");
       t.textContent = msg;
@@ -73,63 +63,79 @@
       setTimeout(() => t.classList.remove("show"), 3200);
     }
 
+    function saveLocalBackup(reg, aim, password) {
+      try {
+        const b = JSON.parse(localStorage.getItem(AUTH_BACKUP_KEY) || "{}");
+        b[reg] = { aim, password };
+        localStorage.setItem(AUTH_BACKUP_KEY, JSON.stringify(b));
+      } catch (e) {}
+    }
+
     async function registerStudent(e) {
       e.preventDefault();
       const btn = document.getElementById("reg-btn");
       btn.disabled = true;
-      btn.textContent = "Syncing with Cloud...";
+      btn.textContent = "Registering...";
 
-      const reg = document.getElementById("reg-no").value.trim();
-      const aim = document.getElementById("reg-aim").value.trim();
+      const reg = document.getElementById("reg-no").value.trim().toUpperCase();
+      const aim = document.getElementById("reg-aim").value.trim() || "Software Engineer";
       const pass = document.getElementById("reg-pass").value.trim();
 
-      if (!pass) {
-        showToast("Please enter a valid password!", true);
+      if (!reg || !pass) {
+        showToast("Register Number மற்றும் Password அவசியம்!", true);
         btn.disabled = false;
         btn.textContent = "Complete Registration";
         return;
       }
 
-      const localList = getStudents();
-      let list = localList;
+      // Start with current local list (includes newly added admin students)
+      let list = getStudents();
       try {
         const cloudList = await syncFromCloud();
         if (Array.isArray(cloudList) && cloudList.length > 0) {
+          // Merge any local-only added students into cloudList
+          cloudList.forEach(c => {
+            const loc = list.find(l => String(l.reg).trim().toUpperCase() === String(c.reg).trim().toUpperCase());
+            if (loc && loc.password && !c.password) {
+              c.password = loc.password;
+              c.aim = loc.aim || c.aim;
+            }
+          });
+          list.forEach(l => {
+            if (!cloudList.some(c => String(c.reg).trim().toUpperCase() === String(l.reg).trim().toUpperCase())) {
+              cloudList.unshift(l);
+            }
+          });
           list = cloudList;
         }
       } catch (err) {}
 
-      const student = list.find(s => String(s.reg).trim() === reg);
+      const student = list.find(s => String(s.reg).trim().toUpperCase() === reg);
       if (!student) {
-        showToast("Register Number not found in CSE-A class list!", true);
+        showToast("இந்த Register Number பட்டியலில் இல்லை! Admin-ல் Add செய்ததை உறுதி செய்யவும்.", true);
         btn.disabled = false;
         btn.textContent = "Complete Registration";
-        return;
-      }
-
-      const existingLocal = localList.find(s => String(s.reg).trim() === reg);
-      if (student.password || (existingLocal && existingLocal.password)) {
-        const finalPass = student.password || existingLocal.password;
-        const finalAim = student.aim || existingLocal.aim || aim;
-        student.password = finalPass;
-        student.aim = finalAim;
-        saveAuthBackup(reg, finalAim, finalPass);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-        showToast("Already registered! Redirecting to login...");
-        setTimeout(() => { window.location.href = `./login.html?reg=${encodeURIComponent(reg)}`; }, 900);
         return;
       }
 
       student.aim = aim;
       student.password = pass;
 
-      saveAuthBackup(reg, aim, pass);
+      saveLocalBackup(reg, aim, pass);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-      await pushToCloud(list);
+      pushToCloud(list).catch(() => {});
 
-      showToast(`Registration complete for ${student.name}! Redirecting to login...`);
-      setTimeout(() => { window.location.href = `./login.html?reg=${encodeURIComponent(reg)}`; }, 900);
+      showToast(`Registration successful for ${student.name}! Going to Login...`);
+      setTimeout(() => {
+        window.location.href = `./login.html?reg=${encodeURIComponent(reg)}`;
+      }, 800);
     }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      const params = new URLSearchParams(window.location.search);
+      const regParam = params.get("reg");
+      if (regParam) document.getElementById("reg-no").value = regParam;
+    });
   </script>
 </body>
 </html>
